@@ -1,0 +1,123 @@
+---
+- name: Execute server restart
+  when: appserver_s_action == "restartserver"
+  block:
+
+    - name: Restart server after service stops
+      ansible.builtin.reboot:
+        msg: "Reinicio de servidor en progreso...."
+        reboot_timeout: 900
+        test_command: uptime
+
+    - name: Pause after reboot
+      ansible.builtin.pause:
+        seconds: 30
+
+- name: Take evidences and backup before update
+  when: appserver_s_action == "getevid"
+  block:
+
+    - name: Create backup directory
+      ansible.builtin.file:
+        path: "{{ bck_path }}/info_{{ appserver_prc }}_update/"
+        state: directory
+        recurse: true
+      register: create_dir
+
+    - name: Get files backup
+      ansible.builtin.copy:
+        src: "/etc/{{ file_c }}"
+        dest: "{{ bck_path }}/info_{{ appserver_prc }}_update/{{ file_c }}.bkp"
+        mode: "0644"
+        remote_src: true
+      loop:
+        - fstab
+        - passwd
+        - resolv.conf
+      loop_control:
+        loop_var: file_c
+      register: files_bck
+
+    - name: Gather info before or after update packages
+      ansible.builtin.shell: |
+        set -o pipefail
+        echo -e "------------Kernel version------------"
+        uname -a
+        uname -r
+        echo -e "------------Server uptime------------"
+        uptime
+        who -b
+        echo -e "------------Yum history------------"
+        yum history | head -20
+        dnf history
+        rpm -qa --last | head -50
+        echo -e "------------df -h------------"
+        df -h
+        echo -e "------------df -h | wc -l------------"
+        df -h | wc -l
+        echo -e "------------RHEL version------------"
+        cat /etc/redhat-release
+        echo -e "------------Red------------"
+        ip a
+        cat /etc/sysconfig/network-scripts/ifcfg-*
+        echo -e "------------Puertos abiertos------------"
+        ss -tulnp
+        echo -e "------------vgs------------"
+        vgs
+        echo -e "------------lvs------------"
+        lvs
+        echo -e "------------lsblk------------"
+        lsblk
+        echo -e "------------route -n------------"
+        route -n
+        echo -e "------------fdisk -l------------"
+        fdisk -l
+        echo -e "------------lsblk------------"
+        lsblk
+        echo -e "------------pvs------------"
+        pvs
+        echo -e "------------Procesos------------"
+        ps -ef
+        top -b -n 1
+        pstree
+        pgrep -a java || true
+        pgrep -a nginx || true
+        pgrep -a httpd || true
+        pgrep -a tomcat || true
+        echo -e "------------sestatus------------"
+        sestatus
+        echo -e "------------hostname------------"
+        hostname
+        cat /etc/hostname
+        hostnamectl
+        echo -e "------------Time------------"
+        date
+        chronyc tracking
+        chronyc sources -v
+        echo -e "------------Systemctl------------"
+        systemctl --failed
+        echo -e "---------Active and enabled services---------"
+        systemctl list-units --type=service --state=running
+        systemctl list-unit-files --type=service --state=enabled
+        echo -e "----------------System errors--------"
+        journalctl -p err -b
+        dmesg -T | egrep -i 'error|fail|panic|segfault'
+        echo -e "----------------SELINUX--------"
+        getenforce
+        sestatus
+        cat /etc/selinux/config
+        echo -e "--------------Firewall--------"
+        systemctl status firewalld
+        systemctl is-enabled firewalld
+        firewall-cmd --list-all
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: resultcmd
+      failed_when: false
+
+    - name: Copy gathered info to file in host
+      ansible.builtin.copy:
+        content: "{{ resultcmd.stdout_lines|join('\n') }}"
+        dest: "{{ bck_path }}/info_{{ appserver_prc }}_update/{{ inventory_hostname }}_{{ appserver_prc }}_info.txt"
+        mode: "0644"

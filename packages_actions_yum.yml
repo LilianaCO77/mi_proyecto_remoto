@@ -1,0 +1,85 @@
+---
+- name: Check for packages updates
+  when: appserver_p_action == "checkup"
+  block:
+
+    - name: Clean yum metadata before check-update
+      ansible.builtin.command: yum clean metadata
+      changed_when: false
+      failed_when: false
+
+    - name: Run yum check-update
+      ansible.builtin.shell: |
+        set -o pipefail
+        yum check-update 2>/dev/null | awk '{ if ($2 ~ /^[0-9]/) print $1, $2 }' || true
+      register: yum_check
+      changed_when: false
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+
+    - name: Get all updates
+      ansible.builtin.set_fact:
+        all_updates: "{{ yum_check.stdout_lines }}"
+
+    - name: Filter updates to exclude Java and MariaDB
+      ansible.builtin.set_fact:
+        updates_to_apply: "{{ all_updates | reject('search', 'java') | list }}"
+
+    - name: Print packages updates except Java
+      ansible.builtin.debug:
+        msg:
+          - "Lista de actualizaciones disponibles, excepto Java o MariaDB si corresponde"
+          - "{{ updates_to_apply }}"
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyup"
+  block:
+    - name: Update all packages except java with yum
+      ansible.builtin.yum:
+        name: '*'
+        state: latest # noqa package-latest
+        exclude: java*
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pck
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyupdb"
+  block:
+    - name: Update all packages except java with yum
+      ansible.builtin.yum:
+        name: '*'
+        state: latest # noqa package-latest
+        exclude: "java*,mariadb*"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pckdb
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyupds"
+  block:
+    - name: Update all packages except java with yum
+      ansible.builtin.yum:
+        name: '*'
+        state: latest # noqa package-latest
+        exclude: "java*,redhat-ds*"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pckdb
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyupzbdb"
+  block:
+    - name: Update all packages except java with yum
+      ansible.builtin.yum:
+        name: '*'
+        state: latest # noqa package-latest
+        exclude: "java*,mariadb*,zabbix*"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pckzb

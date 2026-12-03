@@ -1,0 +1,89 @@
+---
+- name: Check if systemd service is running
+  when: appserver_s_action == "service_status"
+  block:
+    - name: Get service status by systemd
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+      register: appservice_status
+    - name: Print service status
+      ansible.builtin.debug:
+        msg: "Service {{ appserver_service_p }} is {{ appservice_status.status.ActiveState }}"
+- name: Check if service is running after server restarting
+  when: appserver_s_action == "svc_status"
+  block:
+    - name: Get service status until it is running
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+      register: appservice_status
+      until: >
+        "appservice_status.status.ActiveState == 'active'" and "appservice_status.status.SubState == 'running'"
+      retries: 20
+      delay: 10
+    - name: Print service status
+      ansible.builtin.debug:
+        msg: "Service {{ appserver_service_p }} is {{ appservice_status.status.ActiveState }} and {{ appservice_status.status.SubState }}"
+- name: Stop service
+  when: appserver_s_action == "service_stop"
+  block:
+    - name: Stop the service
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+        state: stopped
+      register: stop_srv
+      ignore_errors: true
+    - name: Get service status after stop
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+      register: srvice_out
+      ignore_errors: true
+    - name: Print service status
+      ansible.builtin.debug:
+        msg: "Service {{ appserver_service_p }} is {{ srvice_out.status.ActiveState }}"
+- name: Start the service
+  when: appserver_s_action == "service_start"
+  block:
+    - name: Get service status by systemd
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+      register: appservice_status1
+    - name: Print service status
+      ansible.builtin.debug:
+        msg: "Service {{ appserver_service_p }} is {{ appservice_status1.status.ActiveState }}"
+    - name: Start service if it is not active
+      when: "'inactive' in appservice_status1.status.ActiveState"
+      block:
+        - name: Start the service
+          ansible.builtin.systemd:
+            name: "{{ appserver_service_p }}"
+            state: started
+        - name: Get service status after start
+          ansible.builtin.systemd:
+            name: "{{ appserver_service_p }}"
+          register: srvice_out
+          failed_when: "'inactive' in srvice_out.status.ActiveState"
+        - name: Print service status
+          ansible.builtin.debug:
+            msg: "Service {{ appserver_service_p }} is {{ srvice_out.status.ActiveState }} and {{ srvice_out.status.SubState }}"
+- name: Disable service
+  when: appserver_s_action == "service_disable"
+  block:
+    - name: Disable service
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+        enabled: false
+- name: Disable service
+  when: appserver_s_action == "service_enable"
+  block:
+    - name: Enable service
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+        enabled: true
+- name: Restart the service
+  when: appserver_s_action == "service_restart"
+  block:
+    - name: Restart the service
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+        state: restarted
+      ignore_errors: true

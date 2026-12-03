@@ -1,0 +1,120 @@
+---
+- name: Check for packages updates
+  when: appserver_p_action == "checkup"
+  block:
+
+    - name: Clean yum metadata before check-update
+      ansible.builtin.command: dnf clean metadata
+      changed_when: false
+      failed_when: false
+
+    - name: Get DNF version
+      ansible.builtin.shell: |
+        set -o pipefail
+        dnf --version | head -n1
+      register: dnf_v
+      changed_when: false
+
+    - name: Determine which DNF backend to use
+      ansible.builtin.set_fact:
+        dnf_backend: "{{ 'dnf5' if 'DNF 5' in dnf_v.stdout else 'dnf4' }}"
+    - name: Check for available updates
+      ansible.builtin.dnf:
+        list: updates
+        update_cache: true
+        use_backend: "{{ dnf_backend }}"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: available_up
+
+    - name: Clean yum metadata after check-update
+      ansible.builtin.command: dnf clean metadata
+      changed_when: false
+      failed_when: false
+
+    - name: "List all available updates"
+      ansible.builtin.set_fact:
+        all_updates: "{{ available_up.results | map(attribute='name') | list }}"
+
+    - name: "All available updates except Java or MariaDB if it applies"
+      ansible.builtin.set_fact:
+        updates_to_apply: "{{ all_updates | reject('search', 'java') | reject('search', 'mariadb') | list }}"
+
+    - name: Print packages updates except Java
+      ansible.builtin.debug:
+        msg:
+          - "Lista de actualizaciones disponibles, excepto Java o MariaDB si corresponde"
+          - "{{ available_up.results | rejectattr('name', 'search', 'java') | rejectattr('name', 'search', 'mariadb') | map(attribute='name') | list }}"
+
+    - name: Determine if updates exist
+      ansible.builtin.set_fact:
+        updates_available: "{{ updates_to_apply | length > 0 }}"
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyup"
+  block:
+    - name: "Update all packages except java"
+      ansible.builtin.dnf:
+        name: '*'
+        state: latest # noqa package-latest
+        exclude: java*
+        use_backend: "{{ dnf_backend }}"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pck
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyupall"
+  block:
+    - name: "Update all packages"
+      ansible.builtin.dnf:
+        name: '*'
+        state: latest # noqa package-latest
+        use_backend: "{{ dnf_backend }}"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pck
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyupdb"
+  block:
+    - name: "Update all packages except java and MariaDB"
+      ansible.builtin.dnf:
+        name: '*'
+        state: latest # noqa package-latest
+        exclude: "java*,mariadb*"
+        use_backend: "{{ dnf_backend }}"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pckdb
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyupds"
+  block:
+    - name: "Update all packages except java and redhat-ds"
+      ansible.builtin.dnf:
+        name: '*'
+        state: latest # noqa package-latest
+        exclude: "java*,redhat-ds*"
+        use_backend: "{{ dnf_backend }}"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pckds
+
+- name: Apply all available updates
+  when: appserver_p_action == "applyupzbdb"
+  block:
+    - name: Update all packages except java with yum
+      ansible.builtin.yum:
+        name: '*'
+        state: latest # noqa package-latest
+        exclude: "java*,mariadb*,zabbix*"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: update_pckzb

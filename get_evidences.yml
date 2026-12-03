@@ -1,0 +1,161 @@
+---
+- name: Block to get baseline evidences
+  block:
+
+    - name: Get timestamp
+      ansible.builtin.set_fact:
+        pv_date: "{{ lookup('pipe', 'TZ=America/Guayaquil date +%Y%m%d_%H%M') }}"
+      run_once: true
+
+    - name: Create backup directory
+      ansible.builtin.file:
+        path: "{{ bck_path }}/info_{{ appserver_prc }}_update/"
+        state: directory
+        recurse: true
+      register: create_dir
+
+    - name: Get files backup
+      ansible.builtin.copy:
+        src: "/etc/{{ file_c }}"
+        dest: "{{ bck_path }}/info_{{ appserver_prc }}_update/{{ inventory_hostname }}_{{ file_c }}.bkp"
+        mode: "0644"
+        remote_src: true
+      loop:
+        - fstab
+        - passwd
+        - resolv.conf
+      loop_control:
+        loop_var: file_c
+      register: files_bck
+
+    - name: Gather info before or after update packages
+      ansible.builtin.shell: |
+        set -o pipefail
+
+        echo -e "------------Kernel version------------"
+        uname -a
+        uname -r
+
+        echo -e "------------Server uptime------------"
+        uptime
+        who -b
+
+        echo -e "------------Yum history------------"
+        yum history | head -20
+        dnf history
+        rpm -qa --last | head -50
+
+        echo -e "------------df -h------------"
+        timeout --signal=TERM --kill-after=10s 240s df -h
+        rc=$?
+        if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+          echo "El comando df -h supero el limite de 240 segundos"
+        elif [ "$rc" -ne 0 ]; then
+          echo "df -h termino con codigo $rc"
+        fi
+        echo -e "------------RHEL version------------"
+        cat /etc/redhat-release
+
+        echo -e "------------Red------------"
+        ip a
+        cat /etc/sysconfig/network-scripts/ifcfg-*
+
+        echo -e "------------Puertos abiertos------------"
+        timeout 30 ss -tulnp || echo "El comando ss -tulnp superó el timeout configurado"
+
+        echo -e "------------vgs------------"
+        timeout 30 vgs || echo "El comando vgs superó el timeout configurado"
+
+        echo -e "------------lvs------------"
+        timeout 30 lvs || echo "El comando lvs superó el timeout configurado"
+
+        echo -e "------------lsblk------------"
+        timeout 30 lsblk || echo "El comando lsblk superó el timeout configurado"
+
+        echo -e "------------route -n------------"
+        timeout 30 route -n || echo "El comando route -n superó el timeout configurado"
+
+        echo -e "------------fdisk -l------------"
+        timeout 60 fdisk -l || echo "El comando fdisk -l superó el timeout configurado"
+
+        echo -e "------------lsblk------------"
+        timeout 30 lsblk || echo "El comando lsblk superó el timeout configurado"
+
+        echo -e "------------pvs------------"
+        timeout 30 pvs || echo "El comando pvs superó el timeout configurado"
+
+        echo -e "------------Procesos------------"
+        ps -ef
+        timeout 30 top -b -n 1 || echo "El comando top -b -n 1 superó el timeout configurado"
+        pstree
+
+        pgrep -a java || true
+        pgrep -a nginx || true
+        pgrep -a httpd || true
+        pgrep -a tomcat || true
+
+        echo -e "------------sestatus------------"
+        sestatus
+
+        echo -e "------------hostname------------"
+        hostname
+        cat /etc/hostname
+        hostnamectl
+
+        echo -e "------------Time------------"
+        date
+
+        chronyc tracking || true
+        chronyc sources -v || true
+
+        echo -e "------------Systemctl------------"
+        timeout 60 systemctl --failed || echo "El comando systemctl --failed superó el timeout configurado"
+
+        echo -e "---------Active and enabled services---------"
+        timeout 30 systemctl list-units --type=service --state=running || echo "El comando systemctl list-units --type=service --state=running superó el timeout configurado"
+
+        timeout 30 systemctl list-unit-files --type=service --state=enabled || echo "El comando systemctl list-unit-files --type=service --state=enabled superó el timeout configurado"
+
+        echo -e "----------------System errors--------"
+        timeout 90 journalctl -p err -b || echo "El comando journalctl -p err -b superó el timeout configurado"
+
+        bash -c "dmesg -T | egrep -i 'error|fail|panic|segfault'"
+
+        echo -e "----------------SELINUX--------"
+        getenforce
+        sestatus
+        cat /etc/selinux/config
+
+        echo -e "--------------Firewall--------"
+        timeout 60 systemctl status firewalld || true || echo "El comando systemctl status firewalld superó el timeout configurado"
+        systemctl is-enabled firewalld
+        firewall-cmd --list-all
+
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: resultcmd
+      failed_when: false
+
+    - name: Build timeout list
+      ansible.builtin.set_fact:
+        timeout_lines: >-
+          {{
+            resultcmd.stdout_lines
+            | select('match', '^El comando')
+            | list
+          }}
+
+    - name: Report timeout commands
+      ansible.builtin.fail:
+        msg: |
+          {{ timeout_lines | join('\n') }}
+          Favor realizar la revisión del servidor y obtener las evidencias correspondientes
+      when: timeout_lines | length > 0
+      ignore_errors: true
+
+    - name: Copy gathered info to file in host
+      ansible.builtin.copy:
+        content: "{{ resultcmd.stdout_lines | join('\n') }}"
+        dest: "{{ bck_path }}/info_{{ appserver_prc }}_update/{{ inventory_hostname }}_{{ appserver_prc }}_info_{{ pv_date | default('unknown', true) }}.txt"
+        mode: "0644"
