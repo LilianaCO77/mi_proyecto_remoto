@@ -1,0 +1,1563 @@
+{
+	"project_name": "UNIX_RHEL_SO_PATCHING",
+	"responsible_area": "Torre Unix",
+	"inventories": [
+		{
+			"name_of_inventory": "TEST-RHEL_SYSTEMD_SRV",
+			"type": "repo",
+			"path": "inventories/aap_prod/dev_platforms/inventory_syssrv"
+		},
+		{
+			"name_of_inventory": "TEST-RHEL_GDS_SRV",
+			"type": "repo",
+			"path": "inventories/aap_prod/dev_platforms/inventory_gds"
+		},
+		{
+			"name_of_inventory": "TEST-RHEL_GENERAL_SRV",
+			"type": "repo",
+			"path": "inventories/aap_prod/dev_platforms/inventory_general"
+		},
+		{
+			"name_of_inventory": "TEST-RHEL_ORXLOG",
+			"type": "repo",
+			"path": "inventories/aap_prod/dev_platforms/inventory_orxlog"
+		},
+		{
+			"name_of_inventory": "TEST-RHEL_POSTFIX",
+			"type": "repo",
+			"path": "inventories/aap_prod/dev_platforms/inventory_postfix"
+		},
+		{
+			"name_of_inventory": "TEST-RHEL_GENERIC_SRV",
+			"type": "repo",
+			"path": "inventories/aap_prod/dev_platforms/inventory_generic"
+		},
+		{
+			"name_of_inventory": "PROD-RHEL_SYSTEMD_SRV",
+			"type": "repo",
+			"path": "inventories/aap_prod/prod_platforms/inventory_syssrv"
+		},
+		{
+			"name_of_inventory": "PROD-RHEL_GENERAL_SRV",
+			"type": "repo",
+			"path": "inventories/aap_prod/prod_platforms/inventory_general"
+		},
+		{
+			"name_of_inventory": "PROD-RHEL_GDS_SRV",
+			"type": "repo",
+			"path": "inventories/aap_prod/prod_platforms/inventory_gds"
+		},
+		{
+			"name_of_inventory": "PROD-RHEL_ORXLOG",
+			"type": "repo",
+			"path": "inventories/aap_prod/prod_platforms/inventory_orxlog"
+		},
+		{
+			"name_of_inventory": "PROD-RHEL_POSTFIX",
+			"type": "repo",
+			"path": "inventories/aap_prod/prod_platforms/inventory_postfix"
+		},
+		{
+			"name_of_inventory": "PROD-RHEL_GENERIC_SRV",
+			"type": "repo",
+			"path": "inventories/aap_prod/prod_platforms/inventory_generic"
+		}
+	],
+	"job_templates": [
+		{
+			"name": "PROD-RHEL_Patching_validations",
+			"description": "Check available updates and service status",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_syssrv_check_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"nivel_afectacion": 1,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Seleccione la aplicación",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "app_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "NXLOG\nDYNATRACE\nKAFKA\nZOOKEEPER\nSWIFT\nOPENSHIFT\nGDS\nANSIBLE AUTOMATION PLATFORM\nZABBIX\nELK",
+						"new_question": true
+					},
+					{
+						"question_name": "Seleccione la opción a consultar",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "server_task",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "ESTADO DE SERVICIO\nVALIDAR ACTUALIZACIONES",
+						"new_question": false
+					}
+				]
+			}
+		},
+		{
+			"name": "PROD-RHEL_Generic_Patching_validations",
+			"description": "Check available updates and service status",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_GENERAL_SRV",
+			"playbook_file": "playbooks/rhel_gen_check_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"nivel_afectacion": 1,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "PROD-RHEL_Connection_validations",
+			"description": "Check integration to hosts",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_GENERIC_SRV",
+			"playbook_file": "playbooks/rhel_check_conn_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"nivel_afectacion": 1,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "PROD-RHEL_ORXLOG_Server_restart",
+			"description": "Restart Orxlog servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_ORXLOG",
+			"playbook_file": "playbooks/rhel_orxlog_server_restart_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":60,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_Generic_Patching_validations",
+			"description": "Check available updates and service status",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_GENERAL_SRV",
+			"playbook_file": "playbooks/rhel_gen_check_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_Get VM information",
+			"description": "Get VM parameters",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_GENERAL_SRV",
+			"playbook_file": "playbooks/get_vm_info_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor o grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_ORXLOG_Server_restart",
+			"description": "Restart Orxlog nodes",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_ORXLOG",
+			"playbook_file": "playbooks/rhel_orxlog_server_restart_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"nivel_afectacion": 1,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_Connection_validations",
+			"description": "Check integration to servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_GENERAL_SRV",
+			"playbook_file": "playbooks/rhel_check_conn_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_Patching_validations",
+			"description": "Check available updates and service status",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_syssrv_check_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":20,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Seleccione la aplicación",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "app_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "NXLOG\nDYNATRACE\nKAFKA\nSWIFT\nGDS\nELK",
+						"new_question": true
+					},
+					{
+						"question_name": "Seleccione la opción a consultar",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "server_task",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "ESTADO DE SERVICIO\nVALIDAR ACTUALIZACIONES",
+						"new_question": false
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_SYSD_SO_Patching",
+			"description": "Servers with systemd service patching",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_syssrv_patch_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Seleccione la aplicación",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "app_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "DYNATRACE",
+						"new_question": false
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_DYNA_SO_Patching",
+			"description": "Dynatrace servers with systemd service patching",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_dyna_patch_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_POSTFIX_SO_Patching",
+			"description": "Postfix servers with systemd service patching",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_POSTFIX",
+			"playbook_file": "playbooks/rhel_postfix_patch_os_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_GEN_SO_Patching",
+			"description": "Servers with systemd service patching",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_generic_patch_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					},
+					{
+						"question_name": "Ingrese el nombre del servicio manejado por systemd (si varios separarlos con , ) o NA si no aplica",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "app_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					},
+					{
+						"question_name": "Seleccione el paralelismo (1 Uno a uno, 100% Todos en paralelo)",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "s_mode",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "1\n100%",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_SWIFT_SO_Patching",
+			"description": "SWIFT Server OS patching",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_swift_patch_os_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":true,
+			"manual_time_in_minutes":120,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_NXLOG_SO_Patching",
+			"description": "Patch O.S in Nxlog app and db servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_nxlog_patch_os_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"survey_enabled": false
+		},
+		{
+			"name": "DEV-RHEL_AAP_SO_Patching",
+			"description": "Patch O.S in Ansible app and db servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_aap_patch_os_ds.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_OCPV3_SO_Patching",
+			"description": "Patch O.S in Openshift V3 servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_ocpv3_patch_so_ts.yml",
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"forks":6,
+			"is_part_of_workflow":true,
+			"manual_time_in_minutes":90,
+			"survey_enabled": false
+		},
+		{
+			"name": "DEV-RHEL_OCPV3_SO_Patching",
+			"description": "Patch O.S in Openshift V3 servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_ocpv3_patch_so_ds.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":true,
+			"manual_time_in_minutes":90,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_ORXLOG_validations",
+			"description": "Check ORXLOG services status",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_ORXLOG",
+			"playbook_file": "playbooks/orxlog_check_services_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Seleccione el rol del servidor(es) a parchar",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "server_n",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "ADMIN\nCORE",
+						"new_question": false
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_ORXLOG_OS_Patching",
+			"description": "OS patching tasks of ORXLOG servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_ORXLOG",
+			"playbook_file": "playbooks/rhel_orxlog_os_patching_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Seleccione el rol del servidor(es) a parchar",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "server_n",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "ADMIN\nCORE G1\nCORE G2",
+						"new_question": false
+					}
+				]
+			}
+		},
+		{
+			"name": "PROD-RHEL_ORXLOG_validations",
+			"description": "Check ORXLOG services status",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_ORXLOG",
+			"playbook_file": "playbooks/orxlog_check_services_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"survey_enabled": false,
+			"nivel_afectacion": 1
+		},
+		{
+			"name": "PROD-RHEL_ORXLOG_OS_Patching",
+			"description": "Patching ORXLOG servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_ORXLOG",
+			"playbook_file": "playbooks/rhel_orxlog_os_patching_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_Get_VM_snapshot",
+			"description": "Getting VM snapshot",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_GENERAL_SRV",
+			"playbook_file": "playbooks/rhel_get_vm_snapshot.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":20,
+			"nivel_afectacion": 1,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_Get_VM_snapshot",
+			"description": "Getting VM snapshot",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_GENERAL_SRV",
+			"playbook_file": "playbooks/rhel_get_vm_snapshot.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":20,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_KAFKA_SO_Patching",
+			"description": "KAFKA Servers OS patching",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_kafka_patch_os_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":true,
+			"manual_time_in_minutes":120,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_SYSD_SO_Patching",
+			"description": "Servers with systemd service patching",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_syssrv_patch_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Seleccione la aplicación",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "app_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "DYNATRACE",
+						"new_question": false
+					}
+				]
+			}
+		},
+		{
+			"name": "PROD-RHEL_DYNA_SO_Patching",
+			"description": "Dynatrace servers with systemd service patching",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_dyna_patch_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_POSTFIX_SO_Patching",
+			"description": "Postfix servers with systemd service patching",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_POSTFIX",
+			"playbook_file": "playbooks/rhel_postfix_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_GEN_SO_Patching",
+			"description": "Servers with systemd service patching",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_generic_patch_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					},
+					{
+						"question_name": "Ingrese el nombre del servicio manejado por systemd (si varios separarlos con , ) o NA si no aplica",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "app_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					},
+					{
+						"question_name": "Seleccione el paralelismo (1 Uno a uno, 100% Todos en paralelo)",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "s_mode",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "1\n100%",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "PROD-RHEL_VIA_SO_Patching",
+			"description": "Patching VIA servres",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_GENERIC_SRV",
+			"playbook_file": "playbooks/rhel_via_patch_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_VIA_SO_Patching",
+			"description": "Patching VIA servres",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_GENERIC_SRV",
+			"playbook_file": "playbooks/rhel_via_patch_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_Kafka_services",
+			"description": "Manage kafka services",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/prod_kafka_srv.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_NXLOG_SO_Patching",
+			"description": "Patch o.s in Nxlog app and db servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_nxlog_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_ZABBIX_SO_Patching",
+			"description": "Patch o.s in Zabbix servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_zabbix_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":180,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_AAP_SO_Patching",
+			"description": "Patch o.s in Ansible app and db servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_aap_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_AAP_Controllers_Restarting",
+			"description": "Restart DCP Ansible controllers nodes after patching",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_aap_ctrl_restart_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":20,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_OCPV3_SO_Patching",
+			"description": "Patch o.s in Openshift servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_ocpv3_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":240,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_OCPV3_check_connection",
+			"description": "Check connection to ocpv3 cluster",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/ocpv3_connection_test.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":15,
+			"nivel_afectacion": 1,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_GDS_SO_Patching",
+			"description": "Patch o.s in GDS servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_GDS_SRV",
+			"playbook_file": "playbooks/rhel_gds_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":240,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_GDS_Validations",
+			"description": "Check db services in GDS servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_GDS_SRV",
+			"playbook_file": "playbooks/gds_check_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":240,
+			"nivel_afectacion": 1,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_GDS_SO_Patching",
+			"description": "Patch o.s in GDS servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_GDS_SRV",
+			"playbook_file": "playbooks/rhel_gds_patch_os_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"survey_enabled": false
+		},
+		{
+			"name": "TEST-RHEL_GDS_Validations",
+			"description": "Check db services in GDS servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_GDS_SRV",
+			"playbook_file": "playbooks/gds_check_ts.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":120,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_NXLOG_CHECK",
+			"description": "Check Nxlog app and db servers",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/nxlog_prod_check.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"nivel_afectacion": 1,
+			"survey_enabled": true,
+			"survey_spec": {
+				"name": "",
+				"description": "",
+				"spec": [
+					{
+						"question_name": "Ingrese el nombre del servidor (Si son varios separar con coma y en mayúsculas) o nombre del grupo",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "server_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					},
+					{
+						"question_name": "Ingrese el nombre del servicio manejado por systemd (si varios separarlos con , ) o NA si no aplica",
+						"question_description": "",
+						"required": true,
+						"type": "text",
+						"variable": "app_name",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "",
+						"new_question": true
+					},
+					{
+						"question_name": "Seleccione el paralelismo (1 Uno a uno, 100% Todos en paralelo)",
+						"question_description": "",
+						"required": true,
+						"type": "multiplechoice",
+						"variable": "s_mode",
+						"min": 0,
+						"max": 1024,
+						"default": "",
+						"choices": "1\n100%",
+						"new_question": true
+					}
+				]
+			}
+		},
+		{
+			"name": "TEST-RHEL_NXLOG_CHECK",
+			"description": "Check Nxlog app and db servers",
+			"job_type": "run",
+			"inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/nxlog_test_check.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":false,
+			"manual_time_in_minutes":30,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_SWIFT_SO_Patching",
+			"description": "SWIFT Servers OS patching",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_swift_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":7,
+			"is_part_of_workflow":true,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_KAFKA_SO_Patching",
+			"description": "KAFKA Servers OS patching",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_kafka_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":true,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+		},
+		{
+			"name": "PROD-RHEL_ZOOKEEPER_SO_Patching",
+			"description": "ZOOKEEPER Servers OS patching",
+			"job_type": "run",
+			"inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+			"playbook_file": "playbooks/rhel_zookeeper_patch_os_pd.yml",
+			"execution_groups": [
+				"Operaciones UNIX"
+			],
+			"extra_vars": {},
+			"ask_job_type_on_launch":false,
+			"ask_verbosity_on_launch":false,
+			"ask_limit_on_launch":false,
+			"forks":6,
+			"is_part_of_workflow":true,
+			"manual_time_in_minutes":120,
+			"nivel_afectacion": 2,
+			"survey_enabled": false
+			
+		}
+	],
+	"workflow_job_template":[
+		{
+            "name": "PROD-SWIFT SERVER OS PATCHING",
+            "description": "Workflow to patch s.o of swift servers",
+            "inventory_name": "PROD-RHEL_SYSTEMD_SRV",
+            "ask_limit_on_launch": false,
+            "extra_vars": {},
+            "survey_enabled": false,
+            "execution_groups": [
+                "Operaciones UNIX"
+            ],
+			"approval_groups": [
+				"Operaciones UNIX_aprobadores",
+				"Transferencias Internacionales_aprobadores"
+			],
+			"workflow_nodes": [
+				{
+					"identifier": "Flujo de parchado",
+					"unified_job_template": {
+						"name": "Stop de servicios",
+						"type": "workflow_approval",
+						"timeout": 0,
+						"description": "Proceder a detener los servicios?"
+					},
+					"related": {
+						"success_nodes": [
+							{
+								"identifier": "Detener servicio"
+							}
+						],
+						"always_nodes": [],
+						"failure_nodes": []
+					}
+				},
+				{
+					"identifier": "Detener servicio",
+					"unified_job_template": {
+						"name": "PROD-Reinicio infraestructura Swift",
+						"type": "job_template",
+						"organization": {
+							"name": "BANCO PICHINCHA"
+						}
+					},
+					"extra_data": {
+						"var_control": "CC",
+						"var_solicitante": "jmoranca",
+						"var_server": "all",
+						"var_action": "service_down"						
+			        },
+					"related": {
+						"always_nodes": [
+							{
+								"identifier": "Parchado"
+							}
+						],
+						"success_nodes": [],
+						"failure_nodes": []
+					}
+				},				
+				{
+					"identifier": "Parchado",
+					"unified_job_template": {
+						"name": "Proceder con el parchado?",
+						"type": "workflow_approval",
+						"timeout": 0,
+						"description": "Proceder con el parchado de los servidores swift (Snapshots OK)"
+					},
+					"related": {
+						"success_nodes": [
+							{
+								"identifier": "Parchado de servidores"
+							}
+						],
+						"always_nodes": [],
+						"failure_nodes": []
+					}
+				},
+				{
+					"identifier": "Parchado de servidores",
+					"unified_job_template": {
+						"name": "PROD-RHEL_SWIFT_SO_Patching",
+						"type": "job_template",
+						"organization": {
+							"name": "BANCO PICHINCHA"
+						}
+					},
+					"related": {
+						"always_nodes": [],
+						"success_nodes": [
+							{
+								"identifier": "Iniciar servicios"
+							}
+						],
+						"failure_nodes": []
+					}
+				},				
+				{
+					"identifier": "Iniciar servicios",
+					"unified_job_template": {
+						"name": "PROD-Reinicio infraestructura Swift",
+						"type": "job_template",
+						"organization": {
+							"name": "BANCO PICHINCHA"
+						}
+					},
+					"extra_data": {
+						"var_control": "CC",
+						"var_solicitante": "jmoranca",
+						"var_server": "all",
+						"var_action": "service_up"						
+			        },
+					"related": {
+						"always_nodes": [],
+						"success_nodes": [],
+						"failure_nodes": []
+					}
+				}
+			]
+		},
+		{
+            "name": "TEST-SWIFT SERVER OS PATCHING",
+            "description": "Workflow to patch s.o of swift servers",
+            "inventory_name": "TEST-RHEL_SYSTEMD_SRV",
+            "ask_limit_on_launch": false,
+            "extra_vars": {},
+            "survey_enabled": false,
+            "execution_groups": [
+                "Operaciones UNIX"
+            ],
+			"approval_groups": [
+				"Operaciones UNIX_aprobadores",
+				"Transferencias Internacionales_aprobadores"
+			],
+			"workflow_nodes": [
+				{
+					"identifier": "Flujo de parchado",
+					"unified_job_template": {
+						"name": "Stop de servicios",
+						"type": "workflow_approval",
+						"timeout": 0,
+						"description": "Proceder a detener los servicios?"
+					},
+					"related": {
+						"success_nodes": [
+							{
+								"identifier": "Detener servicio"
+							}
+						],
+						"always_nodes": [],
+						"failure_nodes": []
+					}
+				},
+				{
+					"identifier": "Detener servicio",
+					"unified_job_template": {
+						"name": "ENP-Reinicio infraestructura Swift",
+						"type": "job_template",
+						"organization": {
+							"name": "BANCO PICHINCHA"
+						}
+					},
+					"extra_data": {
+						"var_control": "CC",
+						"var_solicitante": "jmoranca",
+						"var_server": "all",
+						"var_action": "service_down"						
+			        },
+					"related": {
+						"always_nodes": [
+							{
+								"identifier": "Parchado"
+							}
+						],
+						"success_nodes": [],
+						"failure_nodes": []
+					}
+				},				
+				{
+					"identifier": "Parchado",
+					"unified_job_template": {
+						"name": "Proceder con el parchado?",
+						"type": "workflow_approval",
+						"timeout": 0,
+						"description": "Proceder con el parchado de los servidores swift (Snapshots OK)"
+					},
+					"related": {
+						"success_nodes": [
+							{
+								"identifier": "Parchado de servidores"
+							}
+						],
+						"always_nodes": [],
+						"failure_nodes": []
+					}
+				},
+				{
+					"identifier": "Parchado de servidores",
+					"unified_job_template": {
+						"name": "TEST-RHEL_SWIFT_SO_Patching",
+						"type": "job_template",
+						"organization": {
+							"name": "BANCO PICHINCHA"
+						}
+					},
+					"related": {
+						"always_nodes": [],
+						"success_nodes": [
+							{
+								"identifier": "Iniciar servicios"
+							}
+						],
+						"failure_nodes": []
+					}
+				},				
+				{
+					"identifier": "Iniciar servicios",
+					"unified_job_template": {
+						"name": "ENP-Reinicio infraestructura Swift",
+						"type": "job_template",
+						"organization": {
+							"name": "BANCO PICHINCHA"
+						}
+					},
+					"extra_data": {
+						"var_control": "CC",
+						"var_solicitante": "jmoranca",
+						"var_server": "all",
+						"var_action": "service_up"						
+			        },
+					"related": {
+						"always_nodes": [],
+						"success_nodes": [],
+						"failure_nodes": []
+					}
+				}
+			]
+		}
+    ]
+}

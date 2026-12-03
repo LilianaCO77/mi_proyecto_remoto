@@ -1,0 +1,450 @@
+---
+- name: Patching GDS nodes pair by pair between dcp and dca
+  hosts: gds_svc1,gds_svc2,gds_svc3
+  become: true
+  serial: 2
+  gather_facts: false
+  vars_files:
+    - ../vars/mail_vars.yml
+    - server_vars.yml
+
+  tasks:
+
+    - name: Check for available updates
+      ansible.builtin.include_role:
+        name: precheck
+        tasks_from: check_pkg_updates
+
+    - name: Block to update and restart server if there are updates to apply
+      when: updates_available
+      block:
+
+        - name: Set environment parameters
+          ansible.builtin.set_fact:
+            dbserver_set_env: "gsm_19c && "
+
+        - name: Set region base on location
+          ansible.builtin.set_fact:
+            region: "dcp"
+          when: inventory_hostname[0:2] == "PR"
+
+        - name: Set region base on location
+          ansible.builtin.set_fact:
+            region: "dca"
+          when: inventory_hostname[0:2] == "DR"
+
+        - name: Get gds status before patching
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: check_gds_status
+          vars:
+            dbserver_point: "prev"
+
+        - name: Stop gds service
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: gds_adm
+          vars:
+            dbserver_gds_action: 'stop'
+
+        - name: Patch and restart server
+          ansible.builtin.include_tasks: os_patching.yml
+
+        - name: Get ctm process
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: ctm_adm
+          vars:
+            appserver_ctm_action: 'status'
+
+        - name: Start ctm agent if it is stopped
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: ctm_adm
+          vars:
+            appserver_ctm_action: 'start'
+          when: ctm_p.rc != 0
+
+        - name: Start gds service
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: gds_adm
+          vars:
+            dbserver_gds_action: 'start'
+
+        - name: Get evidences after patching
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: get_evidences
+          vars:
+            appserver_prc: 'post'
+
+    - name: Exit if there is no updates
+      ansible.builtin.debug:
+        msg: "No existen actualizaciones pendientes de aplicar, no se ejecuta ninguna acción sobre el servidor"
+      when: not updates_available
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Check if GDS site is DCP
+  hosts: gds_svc
+  become: true
+  gather_facts: false
+  vars_files:
+    - ../vars/mail_vars.yml
+  tasks:
+
+    - name: Set environment parameters
+      ansible.builtin.set_fact:
+        dbserver_set_env: "gsm_19c && "
+        dbserver_point: ""
+        db_user: "grid"
+
+    - name: Set region based on location
+      ansible.builtin.set_fact:
+        region: "dcp"
+      when: inventory_hostname[0:2] == "PR"
+
+    - name: Set region based on location
+      ansible.builtin.set_fact:
+        region: "dca"
+      when: inventory_hostname[0:2] == "DR"
+
+    - name: Check gds site
+      ansible.builtin.include_role:
+        name: dbserver
+        tasks_from: check_gds_site
+
+    - name: Create a list of gsm master
+      ansible.builtin.set_fact:
+        gds_master_gsm_list: "{{ (groups['gds_svc_prod'] + groups['gds_svc_cont']) | map('extract', hostvars, 'master_gsm') | select('defined') | list }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Verify if dca site exists in the list
+      ansible.builtin.set_fact:
+        gds_has_dca: "{{ (gds_master_gsm_list | reject('match', '^gsm_dcp')) | list | length > 0 }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Print gsm master
+      ansible.builtin.debug:
+        msg:
+          - "master_gsm_list: {{ gds_master_gsm_list }}"
+          - "Existe algún gsm_dca?: {{ gds_has_dca }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Publish gds_has_dca for next plays
+      ansible.builtin.set_stats:
+        data:
+          gds_has_dca: "{{ gds_has_dca | default(false) }}"
+      run_once: true
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Stop GDS in DCA servers if site was wrong
+  hosts: gds_svc_cont
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars_files:
+    - ../vars/mail_vars.yml
+
+  tasks:
+
+    - name: Stop GDS in DCA servers
+      ansible.builtin.include_role:
+        name: dbserver
+        tasks_from: gds_adm
+      vars:
+        dbserver_gds_action: 'stop'
+        dbserver_point: ""
+      when: gds_has_dca | default(false)
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Restart GDS in prod servers one by one
+  hosts: gds_svc_prod
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  serial: 1
+  vars_files:
+    - ../vars/mail_vars.yml
+
+  tasks:
+
+    - name: Stop GDS
+      ansible.builtin.include_role:
+        name: dbserver
+        tasks_from: gds_adm
+      vars:
+        dbserver_gds_action: 'stop'
+        dbserver_point: ""
+      when: gds_has_dca | default(false)
+
+    - name: Start GDS
+      ansible.builtin.include_role:
+        name: dbserver
+        tasks_from: gds_adm
+      vars:
+        dbserver_gds_action: 'start'
+        dbserver_point: ""
+      when: gds_has_dca | default(false)
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Re verify if site is right
+  hosts: gds_svc_prod
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars_files:
+    - ../vars/mail_vars.yml
+  tasks:
+
+    - name: Check gds site
+      ansible.builtin.include_role:
+        name: dbserver
+        tasks_from: check_gds_site
+      when: gds_has_dca | default(false)
+
+    - name: Create the list of master
+      ansible.builtin.set_fact:
+        gds_master_gsm_final_list: "{{ (groups.get('gds_svc_prod', [])) | map('extract', hostvars, 'master_gsm') | select('defined') | list }}"
+      run_once: true
+      delegate_to: localhost
+      when: gds_has_dca | default(false)
+
+    - name: Assert if dca is not in master
+      ansible.builtin.assert:
+        that:
+          - (gds_master_gsm_final_list | select('match', '^gsm_dca')) | list | length == 0
+        fail_msg: >-
+          "Se encontró al menos un master_gsm con prefijo gsm_dca tras el proceso: {{ gds_master_gsm_final_list }}"
+        success_msg: "Validación OK: ningún master_gsm empieza con gsm_dca."
+      run_once: true
+      delegate_to: localhost
+      when: gds_has_dca | default(false)
+
+    - name: Print list
+      ansible.builtin.debug:
+        var: gds_master_gsm_final_list
+      run_once: true
+      delegate_to: localhost
+      when: gds_has_dca | default(false)
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Start GDS in DCA servers after DCP restarted
+  hosts: gds_svc_cont
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars_files:
+    - ../vars/mail_vars.yml
+
+  tasks:
+
+    - name: Start GDS in DCA servers
+      ansible.builtin.include_role:
+        name: dbserver
+        tasks_from: gds_adm
+      vars:
+        dbserver_gds_action: 'start'
+        dbserver_point: ""
+      when: gds_has_dca | default(false)
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Patching GDS Database servers in dcp and dca
+  hosts: gds_db
+  become: true
+  gather_facts: false
+  vars_files:
+    - ../vars/mail_vars.yml
+    - server_vars.yml
+
+  tasks:
+
+    - name: Get available package updates
+      ansible.builtin.include_role:
+        name: precheck
+        tasks_from: check_pkg_updates
+
+    - name: Block to update and restart server if there are updates to apply
+      when: updates_available
+      block:
+
+        - name: Set region based on location
+          ansible.builtin.set_fact:
+            region: "dcp"
+          when: inventory_hostname[0:2] == "PR"
+
+        - name: Set region based on location
+          ansible.builtin.set_fact:
+            region: "dca"
+          when: inventory_hostname[0:2] == "DR"
+
+        - name: Get database status before patching
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: check_db_status
+          vars:
+            dbserver_point: "prev"
+
+        - name: Get listener status before patching
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: check_listener_status
+          vars:
+            dbserver_point: "prev"
+
+        - name: Get instance status
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: check_instance_status
+          vars:
+            dbserver_point: "prev"
+
+        - name: Get ASM status before patching
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: check_asm_status
+          vars:
+            dbserver_point: "prev"
+
+        - name: Stop database
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: db_adm
+          vars:
+            dbserver_action: 'db_stop'
+
+        - name: Stop ASM
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: asm_adm
+          vars:
+            dbserver_action: 'cl_stop'
+
+        - name: Patch and restart server
+          ansible.builtin.include_tasks: os_patching.yml
+
+        - name: Check if ASM and disk groups are available
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: check_disk_groups
+
+        - name: Block to start ctm agent in DR server
+          when: region != "dcp"
+          block:
+
+            - name: Get ctm process after patching
+              ansible.builtin.include_role:
+                name: appserver
+                tasks_from: ctm_adm
+              vars:
+                appserver_ctm_action: 'status'
+
+            - name: Start ctm agent if it is stopped
+              ansible.builtin.include_role:
+                name: appserver
+                tasks_from: ctm_adm
+              vars:
+                appserver_ctm_action: 'start'
+              when: ctm_p.rc != 0
+
+        - name: Get infrastructure status after patching
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: check_asm_status
+          vars:
+            dbserver_point: "post"
+
+        - name: Start database
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: db_adm
+          vars:
+            dbserver_action: 'db_start'
+
+        - name: Check instance status after start
+          ansible.builtin.include_role:
+            name: dbserver
+            tasks_from: check_instance_status
+          vars:
+            dbserver_point: "post"
+
+        - name: Get evidences after patching
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: get_evidences
+          vars:
+            appserver_prc: 'post'
+
+    - name: Exit if there is no updates to apply
+      ansible.builtin.debug:
+        msg: "No existen actualizaciones pendientes de aplicar, no se ejecuta ninguna acción sobre el servidor"
+      when: not updates_available
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Send mail
+  ansible.builtin.import_playbook: send_mail_pd.yml

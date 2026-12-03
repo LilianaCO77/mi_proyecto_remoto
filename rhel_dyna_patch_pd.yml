@@ -1,0 +1,110 @@
+---
+- name: Patching Dynatrace production servers by groups
+  hosts: dyna_prod_1,dyna_prod_2,dyna_prod_3,dyna_prod_4
+  become: true
+  serial: 1
+  order: inventory
+  gather_facts: false
+  vars_files:
+    - ../vars/mail_vars.yml
+
+  tasks:
+
+    - name: Check updates
+      ansible.builtin.include_role:
+        name: appserver
+        tasks_from: packages_actions
+      vars:
+        appserver_p_action: 'checkup'
+
+    - name: Block to update and restart server
+      when: updates_to_apply | length > 0
+      block:
+
+        - name: Get evidences before patching
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: server_actions
+          vars:
+            appserver_s_action: 'getevid'
+            appserver_prc: 'prev'
+
+        - name: Get service status before stop
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: service_stat
+          vars:
+            appserver_s_action: 'prev_status'
+            appserver_service_p: "dynatracegateway"
+
+        - name: Block to manage VUC service
+          when: inventory_hostname in groups['dyna_synth']
+          block:
+
+            - name: Get service dyna synthetic status before stop
+              ansible.builtin.include_role:
+                name: appserver
+                tasks_from: service_stat
+              vars:
+                appserver_s_action: 'prev_status'
+                appserver_service_p: "vuc.service"
+
+            - name: Stop dyna synthetic service and show status after stop
+              ansible.builtin.include_role:
+                name: appserver
+                tasks_from: service_actions
+              vars:
+                appserver_s_action: 'service_stop'
+                appserver_service_p: "vuc.service"
+
+        - name: Stop service and show status after stop
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: service_actions
+          vars:
+            appserver_s_action: 'service_stop'
+            appserver_service_p: "dynatracegateway"
+
+        - name: Apply updates
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: packages_actions
+          vars:
+            appserver_p_action: 'applyup'
+
+        - name: Restart server after patching
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: server_actions
+          vars:
+            appserver_s_action: 'restartserver'
+
+        - name: Start service if needed and show status
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: service_actions
+          vars:
+            appserver_s_action: 'service_start'
+            appserver_service_p: "dynatracegateway"
+
+        - name: Set pause to validate service functionality
+          ansible.builtin.pause:
+            minutes: 1
+          run_once: true
+
+    - name: Exit if there is no updates
+      ansible.builtin.debug:
+        msg: "No existen actualizaciones pendientes de aplicar, no se ejecuta ninguna acción sobre el servidor"
+      when: updates_to_apply | length <= 0
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Send mail
+  ansible.builtin.import_playbook: send_mail_pd.yml

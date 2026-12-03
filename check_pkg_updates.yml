@@ -1,0 +1,150 @@
+---
+###############################################################################
+# Detect package manager
+###############################################################################
+
+- name: Detect package manager
+  ansible.builtin.shell: |
+    if command -v dnf >/dev/null 2>&1; then
+      echo dnf
+    elif command -v yum >/dev/null 2>&1; then
+      echo yum
+    else
+      echo unsupported
+    fi
+  register: pkg_mgr
+  changed_when: false
+
+- name: Validate package manager
+  ansible.builtin.fail:
+    msg: "No supported package manager found (dnf/yum)"
+  when: pkg_mgr.stdout == "unsupported"
+
+###############################################################################
+# DNF SECTION (RHEL 8/9)
+###############################################################################
+
+- name: Block to check available updates with dnf
+  when: pkg_mgr.stdout == "dnf"
+  block:
+
+    - name: Clean dnf metadata before check-update
+      ansible.builtin.command: dnf clean metadata
+      changed_when: false
+      failed_when: false
+
+    - name: Get DNF version
+      ansible.builtin.shell: |
+        set -o pipefail
+        dnf --version | head -n1
+      register: dnf_v
+      changed_when: false
+
+    - name: Determine which DNF backend to use
+      ansible.builtin.set_fact:
+        dnf_backend: "{{ 'dnf5' if 'DNF 5' in dnf_v.stdout else 'dnf4' }}"
+
+    - name: Check for available updates
+      ansible.builtin.dnf:
+        list: updates
+        update_cache: true
+        use_backend: "{{ dnf_backend }}"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: dnf_available_up
+
+    - name: Clean dnf metadata after check-update
+      ansible.builtin.command: dnf clean metadata
+      changed_when: false
+      failed_when: false
+
+###############################################################################
+# YUM SECTION (RHEL 6/7)
+###############################################################################
+
+- name: Block to check available updates with yum
+  when: pkg_mgr.stdout == "yum"
+  block:
+
+    - name: Clean yum metadata before check-update # noqa package-latest
+      ansible.builtin.command: yum clean metadata
+      changed_when: false
+      failed_when: false
+
+    - name: Get YUM version
+      ansible.builtin.shell: |
+        set -o pipefail
+        yum --version | head -n1
+      register: yum_v
+      changed_when: false
+
+    - name: Check for available updates with YUM # noqa package-latest
+      ansible.builtin.yum:
+        list: updates
+        update_cache: true
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: yum_available_up
+
+    - name: Clean yum metadata after check-update # noqa package-latest
+      ansible.builtin.command: yum clean metadata
+      changed_when: false
+      failed_when: false
+
+###############################################################################
+# COMMON SECTION
+###############################################################################
+- name: Consolidate package results
+  ansible.builtin.set_fact:
+    available_up: >-
+      {{
+        dnf_available_up
+        if pkg_mgr.stdout == 'dnf'
+        else yum_available_up
+      }}
+
+- name: "List all available updates"
+  ansible.builtin.set_fact:
+    all_updates: "{{ available_up.results | map(attribute='name') | list }}"
+
+- name: "Print all available updates (including java updates)"
+  ansible.builtin.debug:
+    msg: "{{ all_updates }}"
+
+- name: "All available updates except Java or MariaDB if it applies"
+  ansible.builtin.set_fact:
+    updates_to_apply: "{{ all_updates | reject('search', 'java') | reject('search', 'mariadb') | list }}"
+
+- name: Determine if updates exist, excluding java updates
+  ansible.builtin.set_fact:
+    updates_available: "{{ updates_to_apply | length > 0 }}"
+
+- name: Print message when NO updates, excluding java updates
+  ansible.builtin.debug:
+    msg: "✅ No hay actualizaciones disponibles en el sistema (exceptuando Java)"
+  when: not updates_available
+
+- name: Print packages updates except Java/MariaDB
+  ansible.builtin.debug:
+    msg:
+      - "📦 Lista de actualizaciones disponibles (excluyendo Java y MariaDB)"
+      - "{{ updates_to_apply }}"
+  when: updates_available
+
+# =========================================
+# BUILD Package Updates status
+# =========================================
+
+- name: BUILD package_updates_status
+  ansible.builtin.set_fact:
+    package_updates_status:
+      status: "{{ 'OK' if updates_available else 'WARN' }}"
+      severity: "WARNING"
+      detail:
+        package_manager: "{{ pkg_mgr.stdout }}"
+        summary: "{{ 'Updates available' if updates_available else 'No updates available' }}"
+        updates_available: "{{ updates_available }}"
+        update_count: "{{ updates_to_apply | length }}"
+        packages: "{{ updates_to_apply }}"

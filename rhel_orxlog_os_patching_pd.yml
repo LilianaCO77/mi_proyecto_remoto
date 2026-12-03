@@ -1,0 +1,56 @@
+---
+- name: Patch orxlog o.s servers
+  hosts: all
+  become: true
+  max_fail_percentage: 0
+  gather_facts: false
+
+  vars_files:
+    - ../vars/mail_vars.yml
+
+  pre_tasks:
+
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+
+  tasks:
+
+    - name: Check for available updates
+      ansible.builtin.include_role:
+        name: precheck
+        tasks_from: check_pkg_updates_gen
+
+    - name: Block to update all servers and restart admin server
+      when: updates_available
+      block:
+
+        - name: Get evidences before patching
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: get_evidences
+          vars:
+            appserver_prc: 'prev'
+
+        - name: Apply available updates in all servers
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: packages_actions
+          vars:
+            appserver_p_action: 'applyupall'
+
+        - name: Restart Admin server only
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: server_actions
+          vars:
+            appserver_s_action: 'restartserver'
+          when: s_role is defined and s_role == "admin"
+
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Send mail
+  ansible.builtin.import_playbook: send_mail_pd.yml

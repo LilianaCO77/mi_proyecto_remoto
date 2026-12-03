@@ -1,0 +1,138 @@
+###############################################################################
+# Detect package manager
+###############################################################################
+
+- name: Detect package manager
+  ansible.builtin.shell: |
+    if command -v dnf >/dev/null 2>&1; then
+      echo dnf
+    elif command -v yum >/dev/null 2>&1; then
+      echo yum
+    else
+      echo unsupported
+    fi
+  register: pkg_mgr
+  changed_when: false
+
+- name: Validate package manager
+  ansible.builtin.fail:
+    msg: "No supported package manager found (dnf/yum)"
+  when: pkg_mgr.stdout == "unsupported"
+
+###############################################################################
+# DNF SECTION (RHEL 8/9)
+###############################################################################
+
+- name: Block to check available updates with dnf
+  when: pkg_mgr.stdout == "dnf"
+  block:
+
+    - name: Clean dnf metadata before check-update
+      ansible.builtin.command: dnf clean metadata
+      changed_when: false
+      failed_when: false
+
+    - name: Get DNF version
+      ansible.builtin.shell: |
+        set -o pipefail
+        dnf --version | head -n1
+      register: dnf_v
+      changed_when: false
+
+    - name: Determine which DNF backend to use
+      ansible.builtin.set_fact:
+        dnf_backend: "{{ 'dnf5' if 'DNF 5' in dnf_v.stdout else 'dnf4' }}"
+
+    - name: Check for available updates
+      ansible.builtin.dnf:
+        list: updates
+        update_cache: true
+        use_backend: "{{ dnf_backend }}"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: dnf_available_up
+
+    - name: Clean dnf metadata after check-update
+      ansible.builtin.command: dnf clean metadata
+      changed_when: false
+      failed_when: false
+
+###############################################################################
+# YUM SECTION (RHEL 6/7)
+###############################################################################
+
+- name: Block to check available updates with yum
+  when: pkg_mgr.stdout == "yum"
+  block:
+
+    - name: Clean yum metadata before check-update
+      ansible.builtin.command: yum clean metadata
+      changed_when: false
+      failed_when: false
+
+    - name: Check for available updates with YUM
+      ansible.builtin.yum:
+        list: updates
+        update_cache: true
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: yum_available_up
+
+    - name: Clean yum metadata after check-update
+      ansible.builtin.command: yum clean metadata
+      changed_when: false
+      failed_when: false
+
+###############################################################################
+# COMMON SECTION
+###############################################################################
+
+- name: Build updates list
+  ansible.builtin.set_fact:
+    all_updates: >-
+      {{
+        (
+          dnf_available_up
+          if pkg_mgr.stdout == 'dnf'
+          else yum_available_up
+        ).results | default([])
+      }}
+
+- name: Determine if updates exist
+  ansible.builtin.set_fact:
+    updates_available: "{{ all_updates | length > 0 }}"
+
+- name: Print message when no updates are available
+  ansible.builtin.debug:
+    msg: "✅ No hay actualizaciones pendientes"
+  when: not updates_available
+
+- name: Print packages that will be patched
+  ansible.builtin.debug:
+    msg:
+      - "📦 Actualizaciones detectadas para el parchado"
+      - "{{ all_updates }}"
+  when: updates_available
+
+###############################################################################
+# BUILD Package Updates status
+###############################################################################
+
+- name: BUILD package_updates_status
+  ansible.builtin.set_fact:
+    package_updates_status:
+      status: "OK"
+      severity: "INFO"
+      detail:
+        package_manager: "{{ pkg_mgr.stdout }}"
+        summary: >-
+          {{
+            'Updates available'
+            if updates_available
+            else 'No updates available'
+          }}
+        updates_available: "{{ updates_available }}"
+        update_count: "{{ all_updates | length }}"
+        packages: "{{ all_updates }}"

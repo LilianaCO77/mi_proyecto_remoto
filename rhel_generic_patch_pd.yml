@@ -1,0 +1,132 @@
+---
+- name: Systemd managed services server patching
+  hosts: "{{ server_name }}"
+  become: true
+  serial: "{{ s_mode }}"
+  gather_facts: false
+  vars_files:
+    - ../vars/mail_vars.yml
+    - server_vars.yml
+
+  tasks:
+
+    - name: Set common variables
+      ansible.builtin.set_fact:
+        bck_path: "/var/log"
+      run_once: true
+
+    - name: Convert services to list
+      ansible.builtin.set_fact:
+        app_names: >-
+          {{
+            app_name
+            | regex_replace('\\s*,\\s*', ',')
+            | split(',')
+            | map('trim')
+            | reject('equalto','')
+            | list
+          }}
+      when: app_name != "NA"
+      run_once: true
+
+    - name: Check for available updates
+      ansible.builtin.include_role:
+        name: precheck
+        tasks_from: check_pkg_updates
+
+    - name: Block to update and restart server
+      when: updates_available
+      block:
+
+        - name: Get evidences before patching
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: get_evidences
+          vars:
+            appserver_prc: 'prev'
+
+        - name: Block to manage service if it is defined
+          when: app_name != "NA"
+          block:
+
+            - name: Get service status before stop
+              ansible.builtin.include_role:
+                name: appserver
+                tasks_from: service_stat
+              vars:
+                appserver_s_action: 'prev_status'
+                appserver_service_p: "{{ s_name }}"
+              loop: "{{ app_names }}"
+              loop_control:
+                loop_var: s_name
+
+            - name: Stop service and show status after stop
+              ansible.builtin.include_role:
+                name: appserver
+                tasks_from: service_actions
+              vars:
+                appserver_s_action: 'service_stop'
+                appserver_service_p: "{{ s_name }}"
+              loop: "{{ app_names }}"
+              loop_control:
+                loop_var: s_name
+
+        - name: Apply updates with DNF
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: packages_actions
+          vars:
+            appserver_p_action: 'applyup'
+          when: pkg_mgr.stdout == "dnf"
+
+        - name: Apply updates with YUM
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: packages_actions_yum
+          vars:
+            appserver_p_action: 'applyup'
+          when: pkg_mgr.stdout == "yum"
+
+        - name: Restart server after patching
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: server_actions
+          vars:
+            appserver_s_action: 'restartserver'
+
+        - name: Start service if needed and show status
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: service_actions
+          vars:
+            appserver_s_action: 'service_start'
+            appserver_service_p: "{{ s_name }}"
+          loop: "{{ app_names }}"
+          loop_control:
+            loop_var: s_name
+          when: app_name != "NA"
+
+        - name: Get evidences post patching
+          ansible.builtin.include_role:
+            name: appserver
+            tasks_from: get_evidences
+          vars:
+            appserver_prc: 'post'
+
+    - name: Exit if there is no updates
+      ansible.builtin.debug:
+        msg: "No existen actualizaciones pendientes de aplicar, no se ejecuta ninguna acción sobre el servidor"
+      when: not updates_available
+
+  pre_tasks:
+    - name: Log start of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.pre_task
+
+  post_tasks:
+    - name: Log end of playbook execution
+      ansible.builtin.include_role:
+        name: pichincha.sre.post_task
+
+- name: Send mail
+  ansible.builtin.import_playbook: send_mail_pd.yml
