@@ -1,0 +1,19 @@
+[nginx_agt_ts]
+TSECLSA004
+TSECLSA005
+[nginx_mg_ts]
+TSECLSA001
+[bn_ts]
+tsecbphca1
+[vios_desa]
+DSVIOS01 ansible_host=10.50.8.119
+DSVIOS02 ansible_host=10.50.8.120
+[vios_test]
+TSVIOS02 ansible_host=10.60.152.28
+TSVIOS01 ansible_host=10.60.152.27
+[vios_prepd]
+PPVIOS01 ansible_host=10.60.152.29
+PPVIOS02 ansible_host=10.60.152.30
+TSVIOS01
+[all:vars]
+ansible_shell_executable=/bin/bash
