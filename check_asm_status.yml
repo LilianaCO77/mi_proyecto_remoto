@@ -1,0 +1,119 @@
+- name: Get ASM status
+  become: true
+  become_user: grid
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+
+    - name: Get ASM status
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "crsctl stat res -t"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: asm_out
+      failed_when: false
+
+    - name: Block to get ASM status after patching
+      when:
+        - dbserver_point == "post"
+        - asm_out.rc == 0
+        - db_name == "GDSCAT"
+      block:
+
+        - name: Extract ASM resources status
+          ansible.builtin.shell: |
+            set -o pipefail
+            awk '
+            /^ora\.(DATA\.dg|RECO\.dg|asm|LISTENER\.lsnr|LISTENER_GDSDBCAT\.lsnr)$/ {
+              resource=$1
+              getline
+              print resource "|" $1 "|" $2
+            }'
+          args:
+            executable: /bin/bash
+            stdin: "{{ asm_out.stdout }}"
+          register: asm_resources
+          changed_when: false
+
+        - name: Build ASM validation results
+          ansible.builtin.set_fact:
+            asm_validation: >-
+              {{
+                asm_validation | default([]) +
+                [{
+                  'resource': item.split('|')[0],
+                  'target': item.split('|')[1],
+                  'current': item.split('|')[2],
+                  'status': (
+                    'OK'
+                    if (
+                      item.split('|')[1] == 'ONLINE'
+                      and
+                      item.split('|')[2] == 'ONLINE'
+                    )
+                    else 'FAILED'
+                  )
+                }]
+              }}
+          loop: "{{ asm_resources.stdout_lines }}"
+          loop_control:
+            label: "{{ item.split('|')[0] }}"
+
+        - name: Print validation result for each resource
+          ansible.builtin.debug:
+            msg: >-
+              {{
+                '[OK] ' ~ item.resource ~
+                ' TARGET=' ~ item.target ~
+                ' CURRENT=' ~ item.current
+                if item.status == 'OK'
+                else
+                '[FAILED] ' ~ item.resource ~
+                ' TARGET=' ~ item.target ~
+                ' CURRENT=' ~ item.current
+              }}
+          loop: "{{ asm_validation }}"
+          loop_control:
+            label: "{{ item.resource }}"
+
+        - name: Validate all required resources were found
+          ansible.builtin.fail:
+            msg: |
+              One or more expected resources were not found in CRS output.
+
+              Expected:
+              - ora.DATA.dg
+              - ora.RECO.dg
+              - ora.asm
+              - ora.LISTENER.lsnr
+              - ora.LISTENER_GDSDBCAT.lsnr
+
+              Found:
+              {{
+                asm_validation
+                | map(attribute='resource')
+                | list
+                | join(', ')
+              }}
+          when: >
+            asm_validation | length != 5
+
+        - name: Fail when any resource is not ONLINE ONLINE
+          ansible.builtin.fail:
+            msg: |
+              The following resources are not ONLINE ONLINE:
+
+              {% for item in asm_validation if item.status == 'FAILED' %}
+              - {{ item.resource }} (TARGET={{ item.target }}, CURRENT={{ item.current }})
+              {% endfor %}
+          when: >
+            asm_validation
+            | selectattr('status', 'equalto', 'FAILED')
+            | list
+            | length > 0
+
+    - name: Print ASM status
+      ansible.builtin.debug:
+        msg: "{{ asm_out.stdout_lines }}"

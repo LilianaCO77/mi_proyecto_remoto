@@ -1,0 +1,11 @@
+---
+mail_server_ts: 192.168.74.20
+mail_p_ts: 25
+mail_from_ts: "ansibleDEV@pichincha.com"
+mail_to_ts: "lmcaizao@pichincha.com"
+ocpv3_url_pd: "https://openshift.prod.bpichincha.com:443"
+mail_server_pd: 10.70.64.60
+mail_p_pd: 25
+mail_from_pd: "ansibleProd@pichincha.com"
+mail_to_pd: "plataformacentralizada@pichincha.com"
+bck_path: "/var/log"

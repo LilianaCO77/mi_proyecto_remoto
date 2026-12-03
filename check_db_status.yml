@@ -1,0 +1,24 @@
+- name: Get Database status
+  become: true
+  become_user: grid
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+    - name: Get database status
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "srvctl status database -d {{ db_name }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: db_stat
+    - name: Print database status
+      ansible.builtin.debug:
+        msg: "{{ db_stat.stdout_lines }}"
+    - name: Fail if db is not running after patching
+      ansible.builtin.fail:
+        msg: "Database {{ db_name }} is not running"
+      when:
+        - "'is running' not in db_stat.stdout"
+        - dbserver_point == "post"
+      changed_when: false

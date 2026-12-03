@@ -1,0 +1,62 @@
+---
+- name: Get server date
+  ansible.builtin.command: date +%y-%m-%d
+  changed_when: false
+  register: op_date
+
+- name: Connect to Openshift V3 cluster
+  ansible.builtin.command:
+    cmd: oc login -u ${ocpv3_user} -p ${ocpv3_pass} "{{ ocpv3_url }}" --insecure-skip-tls-verify --kubeconfig=/tmp/ocp_kubeconfig
+  environment:
+    ocpv3_user: "{{ OPENSHIFT_USUARIO }}"
+    ocpv3_pass: "{{ OPENSHIFT_CLAVE }}"
+  changed_when: false
+  register: oc_login
+  tags:
+    - always
+  delegate_to: localhost
+
+- name: Get cluster info
+  tags:
+    - always
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo -e "------------PVC errors------------"
+    oc get pvc --all-namespaces | grep -v Bound || true
+    echo -e "------------Nodes------------"
+    oc get nodes
+    echo -e "------------Top nodes------------"
+    oc adm top nodes
+  environment:
+    KUBECONFIG: /tmp/ocp_kubeconfig
+  args:
+    executable: /bin/bash
+  changed_when: false
+  register: cl_info
+  delegate_to: localhost
+
+- name: Connect to Openshift V3 cluster
+  ansible.builtin.command:
+    cmd: oc login -u ${ocpv3_user} -p ${ocpv3_pass} "{{ ocpv3_url }}" --insecure-skip-tls-verify --kubeconfig=/tmp/ocp_kubeconfig
+  environment:
+    ocpv3_user: "{{ OPENSHIFT_USUARIO }}"
+    ocpv3_pass: "{{ OPENSHIFT_CLAVE }}"
+  changed_when: false
+  register: oc_login
+  tags:
+    - always
+  delegate_to: localhost
+
+- name: Get nodes info
+  tags:
+    - always
+  ansible.builtin.command: oc --kubeconfig=/tmp/ocp_kubeconfig get nodes
+  environment:
+    KUBECONFIG: /tmp/ocp_kubeconfig
+  changed_when: false
+  register: nodes_list
+  delegate_to: localhost
+
+- name: Show nodes state
+  ansible.builtin.debug:
+    msg: "{{ nodes_list.stdout }}"

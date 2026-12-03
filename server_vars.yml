@@ -1,0 +1,8 @@
+---
+ctm_scripts_home: "/home1/cmBPv9/ctmagt/ctm/scripts/"
+bck_path: "/var/log"
+bck_path1: "/var/log/Automatizaciones/Parchado"
+min_root_free_mb: 2048
+min_boot_free_mb: 512
+min_var_free_mb: 2048
+min_tmp_free_mb: 1024

@@ -1,0 +1,40 @@
+---
+- name: Get all Operational vCenters
+  servicenow.itsm.api_info:
+    resource: cmdb_ci_vcenter
+    display_value: true
+    sysparm_query: "operational_status=1"
+  register: vcenters
+  delegate_to: localhost
+  run_once: true
+
+- name: Build vCenter FQDN to IP dictionary
+  ansible.builtin.set_fact:
+    vcenter_list: >-
+      {{
+        vcenter_list | default({}) |
+        combine({
+          (vcenter.fqdn | regex_replace('\..*$', '')): vcenter.ip_address
+        })
+      }}
+  loop: "{{ vcenters.record }}"
+  loop_control:
+    loop_var: vcenter
+    label: "{{ vcenter.fqdn }}"
+  run_once: true
+
+- name: Build vCenter sys_id to FQDN dictionary
+  ansible.builtin.set_fact:
+    vcenter_sysid_map: >-
+      {{
+        vcenter_sysid_map | default({}) |
+        combine({
+          vcenter.sys_id:
+            (vcenter.fqdn | regex_replace('\..*$', ''))
+        })
+      }}
+  loop: "{{ vcenters.record }}"
+  loop_control:
+    loop_var: vcenter
+    label: "{{ vcenter.fqdn }}"
+  run_once: true

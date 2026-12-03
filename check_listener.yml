@@ -1,0 +1,45 @@
+- name: Get listener status
+  ansible.builtin.shell: |
+    set -o pipefail
+    bash -lc "lsnrctl status"
+  args:
+    executable: /bin/bash
+  changed_when: false
+  register: lst_out_tot
+  failed_when: false
+  retries: 15
+  delay: 10
+  until: "'The listener supports no services' not in lst_out_tot.stdout"
+
+- name: Block to get status after patching
+  when: dbserver_point == "post"
+  block:
+
+    - name: Get specific listener service status for {{ db_name }}
+      ansible.builtin.shell: |
+        set -o pipefail
+        lsnrctl status | awk -v svc="{{ db_name }}" '
+          BEGIN { status="NOT FOUND"; }
+          /Service "/ { current_service=$2; gsub(/"/,"",current_service); }
+          /Instance "/ && current_service == svc {
+          match($0, /status ([A-Z]+)/, arr);
+          if (arr[1] != "") { status=arr[1]; exit; }
+          }
+          END { print status; }
+        '
+      args:
+        executable: /bin/bash
+      register: db_lst_stat
+      changed_when: false
+
+    - name: Assert listener is READY
+      ansible.builtin.assert:
+        that:
+          - db_lst_stat.stdout == "READY"
+#          - db_lst_stat.stdout != ""
+        fail_msg: "❌ Listener '{{ db_name }}' is NOT READY. Current status: {{ db_lst_stat.stdout }}"
+        success_msg: "✅ Service '{{ db_name }}' is READY."
+
+- name: Show complete database listener status
+  ansible.builtin.debug:
+    msg: "{{ lst_out_tot.stdout_lines }}"

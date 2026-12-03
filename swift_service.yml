@@ -1,0 +1,126 @@
+---
+- name: Check Swift services status
+  when: appserver_sw_action == "swift_status"
+  block:
+    - name: Check Web Platform embedded
+      when:
+        - s_role is defined
+        - s_role == 'swpe'
+      block:
+        - name: Check Web Platform embedded status
+          ansible.builtin.expect:
+            command: su - "{{ s_usr }}"
+            responses: {}
+          changed_when: false
+          register: swpe_stat
+        - name: Print swpe status
+          ansible.builtin.debug:
+            msg: "{{ swpe_stat.stdout_lines }}"
+        - name: Check DB processes
+          ansible.builtin.shell: |
+            set -o pipefail
+            ps -ef | grep pmon | grep -v grep
+          args:
+            executable: /bin/bash
+          changed_when: false
+          register: pmon_proc
+        - name: Print pmon processes
+          ansible.builtin.debug:
+            msg: "{{ pmon_proc.stdout_lines }}"
+    - name: Check Swift Alliance status
+      when:
+        - s_role is defined
+        - s_role == 'saa'
+      block:
+        - name: Check Alliance Access status
+          ansible.builtin.expect:
+            command: su - "{{ s_usr }}"
+            responses:
+              '.*\$': |
+                /Alliance/Access/bin/saa_system status
+                exit
+          changed_when: false
+          register: saa_stat
+          ignore_errors: true
+        - name: Print status
+          ansible.builtin.debug:
+            msg: "Alliance Access is {{ (saa_stat.stdout_lines | select('search', '\\$\\s+(\\w+)') | list | first).split('$')[1] | trim }}"
+    - name: Check Web Platform status
+      when:
+        - s_role is defined
+        - s_role == 'swp'
+      block:
+        - name: Check Web Platform status
+          ansible.builtin.shell: |
+            set -o pipefail
+            su - {{ s_usr }} -c "{{ swp_path }}bin/swp_config -status"
+          args:
+            executable: /bin/bash
+          changed_when: false
+          register: swp_stat
+        - name: Print status
+          ansible.builtin.debug:
+            msg: "{{ swp_stat.stdout_lines }}"
+    - name: Check Warehouse status
+      when:
+        - s_role is defined
+        - s_role == 'swh'
+      block:
+        - name: Check Warehouse status
+          ansible.builtin.shell: |
+            set -o pipefail
+            su - {{ s_usr }} -c "{{ swh_path }}awh getstatus"
+          args:
+            executable: /bin/bash
+          changed_when: false
+          register: swh_stat
+        - name: Print status
+          ansible.builtin.debug:
+            msg: "{{ swh_stat.stdout_lines }}"
+    - name: Check Gateway Logs
+      when:
+        - s_role is defined
+        - s_role == 'sgw'
+      block:
+        - name: Get file modification time
+          ansible.builtin.stat:
+            path: "{{ sgw_path }}log/mgw.log"
+          register: file_stat
+          changed_when: false
+        - name: Get server time
+          ansible.builtin.command: date +%s
+          register: current_time
+          changed_when: false
+        - name: File time in seconds
+          ansible.builtin.set_fact:
+            file_age_seconds: "{{ (current_time.stdout | int) - (file_stat.stat.mtime | int) }}"
+        - name: Convert file time
+          ansible.builtin.command: "date -d @{{ file_stat.stat.mtime | int }} '+%Y-%m-%d %H:%M:%S'"
+          register: mtime_read
+          changed_when: false
+        - name: Convert server time
+          ansible.builtin.command: "date -d @{{ current_time.stdout | int }} '+%Y-%m-%d %H:%M:%S'"
+          register: stime_read
+          changed_when: false
+        - name: Show file time
+          ansible.builtin.debug:
+            msg:
+              - "El archivo fue modificado en: {{ mtime_read.stdout }}"
+              - "Fecha del servidor: {{ stime_read.stdout }}"
+        - name: Print fail if log is not being written
+          ansible.builtin.fail:
+            msg: "El archivo {{ sgw_path }}log/mgw.log no ha estado logueando los ultimos 5 minutos!"
+          when: file_age_seconds | int > 300
+        - name: Get last lines of file
+          ansible.builtin.shell: |
+            set -o pipefail
+            tail -20 "{{ sgw_path }}log/mgw.log"
+          args:
+            executable: /bin/bash
+          changed_when: false
+          register: log_lines
+        - name: Print last lines of log
+          ansible.builtin.debug:
+            msg:
+              - "Ultimas lineas del log"
+              - "{{ log_lines.stdout_lines }}"

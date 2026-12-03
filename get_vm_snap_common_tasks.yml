@@ -1,0 +1,22 @@
+---
+- name: Get vmware vcenters list
+  ansible.builtin.include_role:
+    name: snapshot
+    tasks_from: get_vcenter_list
+
+- name: Propagate vCenter catalog to all hosts
+  ansible.builtin.set_fact:
+    vcenter_list: "{{ hostvars[ansible_play_hosts_all[0]].vcenter_list }}"
+    vcenter_sysid_map: "{{ hostvars[ansible_play_hosts_all[0]].vcenter_sysid_map }}"
+
+- name: Get vm parameters
+  ansible.builtin.include_role:
+    name: snapshot
+    tasks_from: get_vm_snap_parameters
+
+- name: Take snapshot
+  ansible.builtin.include_role:
+    name: pichincha.wintel.create_snapshot
+  vars:
+    nombre_server: "{{ vm_name}}"
+    sourvey_vcenter: "{{ vcenter_name }}"

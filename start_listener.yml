@@ -1,0 +1,45 @@
+- name: Get listener status and start if it is needed
+  become: true
+  become_user: grid
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+
+    - name: Get listener status
+      ansible.builtin.command: bash -lc "srvctl status listener"
+      changed_when: false
+      register: lst_status
+      until: "'is running on node' in lst_status.stdout"
+      retries: 10
+      delay: 10
+      failed_when: false
+
+    - name: Print listener status output
+      ansible.builtin.debug:
+        msg: "{{ lst_status.stdout_lines }}"
+
+    - name: Block to start listener
+      when:
+        - lst_status.rc != 0 or "'is running on' not in lst_status.stdout"
+      block:
+
+        - name: Start listener
+          ansible.builtin.command: bash -lc "lsnrctl start"
+          changed_when: false
+          register: lst_start
+
+        - name: Print listener start output
+          ansible.builtin.debug:
+            msg: "{{ lst_start.stdout_lines }}"
+
+        - name: Check listener after start
+          ansible.builtin.command: bash -lc "srvctl status listener"
+          changed_when: false
+          register: lst_st_start
+          failed_when:
+            - "'is enabled' not in lst_st_start.stdout"
+            - "'is running on' not in lst_st_start.stdout"
+
+    - name: Check db line in listener status
+      ansible.builtin.include_tasks: check_listener.yml
+      when: lst_status.rc == 0

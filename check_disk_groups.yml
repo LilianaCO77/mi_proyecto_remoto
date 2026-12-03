@@ -1,0 +1,34 @@
+- name: Get ASM disk groups state
+  become: true
+  become_user: grid
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+
+    - name: Get ASM status
+      ansible.builtin.command: bash -lc "crsctl check has"
+      changed_when: false
+      register: has_out
+      failed_when: false
+      retries: 30
+      delay: 10
+      until: "' Oracle High Availability Services is online' in has_out.stdout"
+
+    - name: Print HA status
+      ansible.builtin.debug:
+        msg: "{{ has_out.stdout_lines }}"
+
+    - name: Get ASM dg status until all groups are available
+      ansible.builtin.command: bash -lc "asmcmd lsdg"
+      changed_when: false
+      register: dg_out
+      failed_when: false
+      retries: 36
+      delay: 10
+      until:
+        - "'DATA/' in dg_out.stdout"
+        - "'RECO/' in dg_out.stdout"
+
+    - name: Print disk groups
+      ansible.builtin.debug:
+        msg: "{{ dg_out.stdout }}"

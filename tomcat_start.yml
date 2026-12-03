@@ -1,0 +1,13 @@
+---
+- name: Start tomcat
+  ansible.builtin.shell: |
+    set -o pipefail
+    bash -lc "/usr/local/tomcat/bin/startup.sh"
+  args:
+    executable: /bin/bash
+  changed_when: true
+  register: tom_strt
+
+- name: Print start output
+  ansible.builtin.debug:
+    msg: "{{ tom_strt.stdout_lines }}"

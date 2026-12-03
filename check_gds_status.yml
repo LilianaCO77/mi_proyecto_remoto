@@ -1,0 +1,210 @@
+- name: Get GDS services status
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+    - name: Get database smon process
+      ansible.builtin.shell: |
+        set -o pipefail
+        pgrep -fl smon
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: smon_proc
+      failed_when: false
+
+    - name: Print smon database process
+      ansible.builtin.debug:
+        msg: "{{ smon_proc.stdout_lines }}"
+
+    - name: Get gdsctl status
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "{{ dbserver_set_env }}gdsctl status"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: srv_stat
+      failed_when: false
+
+    - name: Print GDSCTL STATUS
+      ansible.builtin.debug:
+        msg: "{{ srv_stat.stdout_lines }}"
+
+    - name: Block to get status after patching
+      when: dbserver_point == "post"
+      block:
+
+        - name: Extract date and region
+          ansible.builtin.set_fact:
+            start_date: "{{ srv_stat.stdout | regex_search('Start Date\\s+(.*)', '\\1') | default('') | trim }}"
+            gds_region: "{{ srv_stat.stdout | regex_search('GDS region\\s+(\\S+)', '\\1') | default('') | trim }}"
+
+        - name: Debug date and region
+          ansible.builtin.debug:
+            msg:
+              - "Start Date: {{ start_date }}"
+              - "GDS Region: {{ gds_region }}"
+
+        - name: Fail if Start Date is empty
+          ansible.builtin.fail:
+            msg: "Start Date is empty!"
+          when: start_date == ""
+
+        - name: Fail if GDS region is wrong
+          ansible.builtin.fail:
+            msg: "GDS region '{{ gds_region }}' is invalid, must be {{ region }}"
+          when: gds_region[0] != region
+
+    - name: Get gdsctl status service
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "{{ dbserver_set_env }}gdsctl status service" | awk '
+        BEGIN {
+          svc = ""; bad = 0;
+          delete insts;
+        }
+        /^Service "/ {
+          if (svc != "") {
+            print (bad == 0 ? "OK:" : "FAIL:") svc;
+            for (i in insts) print "  " insts[i];
+            delete insts;
+          }
+          match($0, /Service "(.*)"/, a);
+          svc = a[1];
+          bad = 0;
+          next;
+        }
+        /Instance "/ {
+          match($0, /name: "([^"]+)",.*status: ([a-zA-Z.]+)/, b);
+          if (b[1] != "" && b[2] != "") {
+            insts[length(insts)] = "- " b[1] ": " b[2];
+            if (b[2] != "ready.") bad = 1;
+          }
+        }
+        END {
+          if (svc != "") {
+            print (bad == 0 ? "OK:" : "FAIL:") svc;
+            for (i in insts) print "  " insts[i];
+          }
+        }'
+      register: svc_stat
+      changed_when: false
+      args:
+        executable: /bin/bash
+
+    - name: Print message if any service is in FAIL state
+      ansible.builtin.debug:
+        msg: "⚠️ Some services or instances are not in 'ready.' state."
+      when: >
+        svc_stat.stdout_lines | select('match', '^FAIL:') | list | length > 0
+
+    - name: Print GDSCTL STATUS SERVICE
+      ansible.builtin.debug:
+        msg: "{{ svc_stat.stdout_lines }}"
+
+    - name: Get gdsctl config service
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "{{ dbserver_set_env }}gdsctl config service"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: cfgs_out
+
+    - name: Block to get status after patching
+      when: dbserver_point == "post"
+      block:
+
+        - name: Extract status lines
+          ansible.builtin.set_fact:
+            lines: "{{ cfgs_out.stdout_lines | select('match', '^[^ ]') | reject('search', '^(Name|----)') | list }}"
+
+        - name: Filter main service lines
+          ansible.builtin.set_fact:
+            svc_lines: "{{ cfgs_out.stdout_lines
+                        | select('match', '^[^ ]')
+                        | reject('search', '^(Name|----)')
+                        | list }}"
+
+        - name: Extract services and their Started status
+          ansible.builtin.set_fact:
+            svcs: "{{ svcs | default([]) + [{'name': (cleaned.split())[0], 'started': (cleaned.split())[4]}] }}"
+          vars:
+            cleaned: "{{ item | regex_replace('\\s+', ' ') }}"
+          loop: "{{ svc_lines }}"
+          no_log: true
+
+        - name: Filter services by status
+          ansible.builtin.set_fact:
+            svc_ok: "{{ svcs | selectattr('started', 'equalto', 'Yes') | list }}"
+            svc_fail: "{{ svcs | rejectattr('started', 'equalto', 'Yes') | list }}"
+
+        - name: Print services that are not started
+          ansible.builtin.debug:
+            msg: |
+              ❌ Services with problems:
+              {% for s in svc_fail %}
+              - {{ s.name }} (Started={{ s.started }})
+              {% endfor %}
+          when: svc_fail | length > 0
+
+    - name: Print GDSCTL CONFIG SERVICE
+      ansible.builtin.debug:
+        msg: "{{ cfgs_out.stdout_lines }}"
+
+    - name: Get gdsctl config database
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "{{ dbserver_set_env }}gdsctl config database"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: cfdbg_out
+
+    - name: Print GDSCTL CONFIG DATABASE
+      ansible.builtin.debug:
+        msg: "{{ cfdbg_out.stdout_lines }}"
+
+    - name: Block to get status after patching
+      when: dbserver_point == "post"
+      block:
+
+        - name: Filter and parse service lines
+          ansible.builtin.set_fact:
+            db_lines: "{{ cfdbg_out.stdout_lines
+                        | select('match', '^[^ ]')
+                        | reject('search', '^(Name|----)')
+                        | list }}"
+
+        - name: Extract service name and status
+          ansible.builtin.set_fact:
+            db_svcs: "{{ db_svcs | default([]) + [{'nm': (cleaned.split())[0], 'st': (cleaned.split())[2]}] }}"
+          vars:
+            cleaned: "{{ item | regex_replace('\\s+', ' ') }}"
+          loop: "{{ db_lines }}"
+          no_log: true
+
+        - name: Separate database services by status
+          ansible.builtin.set_fact:
+            db_svcs_ok: "{{ db_svcs | selectattr('st', 'equalto', 'Ok') | list }}"
+            db_svcs_fail: "{{ db_svcs | rejectattr('st', 'equalto', 'Ok') | list }}"
+
+        - name: Print database services OK
+          ansible.builtin.debug:
+            msg: |
+              ✅ Database services OK:
+              {% for svc in db_svcs_ok %}
+              - {{ svc.nm }} (Status={{ svc.st }})
+              {% endfor %}
+          when: db_svcs_ok | length > 0
+
+        - name: Print database services with problems
+          ansible.builtin.debug:
+            msg: |
+              ❌ Database services with problems:
+              {% for svc in db_svcs_fail %}
+              - {{ svc.nm }} (Status={{ svc.st }})
+              {% endfor %}
+          when: db_svcs_fail | length > 0

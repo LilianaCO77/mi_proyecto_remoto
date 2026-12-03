@@ -1,0 +1,29 @@
+- name: Check Database instance
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+    - name: Get oracle instance status
+      ansible.builtin.shell: |
+        set -o pipefail
+        sqlplus -S / as sysdba <<EOF
+        SET HEADING OFF
+        SET FEEDBACK OFF
+        SET PAGESIZE 0
+        SET LINESIZE 100
+        SELECT status FROM v\$instance
+        /
+        EXIT
+        EOF
+      register: ora_stat
+      changed_when: false
+    - name: Display Oracle instance status
+      ansible.builtin.debug:
+        msg: "Oracle instance status: {{ ora_stat.stdout | trim }}"
+    - name: Fail if Oracle instance has wrong state
+      ansible.builtin.fail:
+        msg: "Oracle instance is NOT in OPEN state: {{ ora_stat.stdout | trim }}"
+      when:
+        - ora_stat.stdout | trim != 'OPEN'
+        - dbserver_point == "post"

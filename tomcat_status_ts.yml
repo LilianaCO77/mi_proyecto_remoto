@@ -1,0 +1,12 @@
+# Get tomcat status for EnP
+---
+- name: Get tomcat process
+  ansible.builtin.command: pgrep -l java
+  args:
+    executable: /bin/bash
+  changed_when: false
+  failed_when: false
+  register: tom_proc
+- name: Print stop output
+  ansible.builtin.debug:
+    msg: "{{ tom_proc.stdout_lines }}"

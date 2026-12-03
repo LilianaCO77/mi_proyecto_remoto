@@ -1,0 +1,8 @@
+- name: Get listener status
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+    - name: Check listener
+      ansible.builtin.include_tasks: check_listener.yml

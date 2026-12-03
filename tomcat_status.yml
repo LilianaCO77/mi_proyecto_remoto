@@ -1,0 +1,71 @@
+# Get tomcat process and log date
+---
+- name: Get tomcat PID
+  ansible.builtin.command: pgrep -f tomcat
+  register: t_pid
+  changed_when: false
+  failed_when: false
+
+- name: Block to get tomcat process detail
+  when: t_pid.stdout | length > 0
+  block:
+    - name: Get tomcat process detail
+      ansible.builtin.command: pgrep -f tomcat
+      register: t_det
+      changed_when: false
+      failed_when: false
+
+    - name: Count tomcat process
+      ansible.builtin.command: pgrep -fc tomcat
+      register: n_tom
+      changed_when: false
+
+    - name: Clean t_pid
+      ansible.builtin.set_fact:
+        t_pid_clean: "{{ (t_pid.stdout_lines | select('match', '^\\d+$') | list | first) | default(t_pid.stdout | trim) }}"
+
+    - name: Obtener memoria VmRSS del proceso Tomcat
+      ansible.builtin.shell: |
+        set -o pipefail
+        awk '/^VmRSS:/ {print $2}' /proc/{{ t_pid_clean }}/status
+      args:
+        executable: /bin/bash
+      register: mem_kb
+      changed_when: false
+
+- name: Verify if log exists
+  ansible.builtin.stat:
+    path: "{{ tom_log }}"
+  register: catalina_stat
+
+- name: Get log date
+  ansible.builtin.command: "ls -lrt {{ tom_log }}"
+  register: catalina_ls
+  changed_when: false
+  when: catalina_stat.stat.exists
+
+- name: Show tomcat info
+  vars:
+    mem1: "{{ ((mem_kb.stdout | int) // 1024) if (t_pid.stdout | length > 0) else 0 }}"
+  ansible.builtin.debug:
+    msg: |
+      ================== CHECKLIST TOMCAT ==================
+      SERVIDOR: {{ inventory_hostname }}
+
+      --- PROCESOS TOMCAT ---
+      {% if t_pid is defined and (t_pid.stdout | default('') | trim | length > 0) %}
+      PID TOMCAT      : {{ t_pid.stdout | trim }}
+      TOMCAT PROCESS  : {{ t_det.stdout_lines }}
+      N° PROCESOS     : {{ n_tom.stdout | default('0') | trim }}
+      MEMORIA (MB)    : {{ mem1 }}
+      {% else %}
+      (Tomcat no se está ejecutando)
+      {% endif %}
+
+      --- CATALINA.OUT ---
+      {% if catalina_stat.stat.exists %}
+      {{ catalina_ls.stdout }}
+      {% else %}
+      No existe {{ tom_log }}
+      {% endif %}
+      =======================================================

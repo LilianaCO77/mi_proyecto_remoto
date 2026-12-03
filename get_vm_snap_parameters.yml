@@ -1,0 +1,58 @@
+---
+- name: Get VM from inventory hostname in ServiceNow
+  servicenow.itsm.api_info:
+    resource: cmdb_ci_vmware_instance
+    display_value: true
+    sysparm_query: >-
+      nameLIKE{{
+        inventory_hostname
+        if inventory_hostname is match('(?i)^bastion\.')
+        else inventory_hostname | lower | regex_replace('\..*$', '')
+      }}^operational_status=1
+  register: vm_info
+  delegate_to: localhost
+
+- name: Validate unique CI exists in ServiceNow
+  ansible.builtin.assert:
+    that:
+      - vm_info.record is defined
+      - vm_info.record | length == 1
+    fail_msg: >-
+      Se encontraron {{ vm_info.record | default([]) | length }}
+      registros para {{ inventory_hostname }}.
+      Se esperaba exactamente 1 CI activo en ServiceNow.
+    success_msg: >-
+      Se encontró un único CI para {{ inventory_hostname }}
+  delegate_to: localhost
+
+- name: Extract VM parameters
+  ansible.builtin.set_fact:
+    vm_name: "{{ vm_info.record[0].name }}"
+    vm_class: "{{ vm_info.record[0].sys_class_name }}"
+    vm_vcenter_sys_id: "{{ vm_info.record[0].vcenter_ref.link.split('/')[-1] }}"
+
+- name: Validate vCenter exists in catalog
+  ansible.builtin.assert:
+    that:
+      - vm_vcenter_sys_id in vcenter_sysid_map
+    fail_msg: >-
+      No se encontró el vCenter asociado al sys_id
+      {{ vm_vcenter_sys_id }}
+    success_msg: >-
+      Se encontró el vCenter asociado al sys_id
+      {{ vm_vcenter_sys_id }}
+  delegate_to: localhost
+
+- name: Obtain vCenter information from catalog
+  ansible.builtin.set_fact:
+    vcenter_name: "{{ vcenter_sysid_map[vm_vcenter_sys_id] }}"
+    vcenter_ip: "{{ vcenter_list[vcenter_sysid_map[vm_vcenter_sys_id]] }}"
+
+- name: Show server-vCenter mapping
+  ansible.builtin.debug:
+    msg:
+      - "VM Name    : {{ vm_name }}"
+      - "VM Class   : {{ vm_class }}"
+      - "vCenter    : {{ vcenter_name }}"
+      - "vCenter IP : {{ vcenter_ip }}"
+  delegate_to: localhost

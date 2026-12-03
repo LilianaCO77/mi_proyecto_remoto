@@ -1,0 +1,216 @@
+---
+- name: Get pods list
+  when: ocpv3_adm_action == "ocp_get_clinfo"
+  run_once: true
+  block:
+
+    - name: Get server date
+      ansible.builtin.command: date +%y-%m-%d
+      changed_when: false
+      register: op_date
+
+    - name: Connect to Openshift V3 cluster
+      ansible.builtin.command:
+        cmd: oc login -u ${ocpv3_user} -p ${ocpv3_pass} "{{ ocpv3_url }}" --insecure-skip-tls-verify --kubeconfig=/tmp/ocp_kubeconfig
+      environment:
+        ocpv3_user: "{{ OPENSHIFT_USUARIO }}"
+        ocpv3_pass: "{{ OPENSHIFT_CLAVE }}"
+      changed_when: false
+      register: oc_login
+      tags:
+        - always
+      delegate_to: localhost
+
+    - name: Get cluster info
+      tags:
+        - always
+      ansible.builtin.shell: |
+        set -o pipefail
+        echo -e "------------Nodes description------------"
+        oc describe nodes
+        echo -e "------------PVC errors------------"
+        oc get pvc --all-namespaces | grep -v Bound || true
+        echo -e "------------Nodes------------"
+        oc get nodes
+        echo -e "------------Top nodes------------"
+        oc adm top nodes
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: cl_info
+      delegate_to: localhost
+      failed_when: false
+
+    - name: Save return command to file
+      ansible.builtin.copy:
+        content: "{{ cl_info.stdout_lines|join('\n') }}"
+        dest: "{{ bck_path }}/openshift_{{ op_date.stdout }}_{{ ocpv3_adm_ptime }}_info.txt"
+        mode: '0646'
+        force: true
+      delegate_to: "{{ m_server }}"
+
+- name: Cordon and drain node
+  when: ocpv3_adm_action == "ocp_drain_node"
+  block:
+
+    - name: Connect to Openshift V3 cluster
+      ansible.builtin.command:
+        cmd: oc login -u ${ocpv3_user} -p ${ocpv3_pass} "{{ ocpv3_url }}" --insecure-skip-tls-verify --kubeconfig=/tmp/ocp_kubeconfig
+      environment:
+        ocpv3_user: "{{ OPENSHIFT_USUARIO }}"
+        ocpv3_pass: "{{ OPENSHIFT_CLAVE }}"
+      changed_when: false
+      register: oc_login
+      tags:
+        - always
+      delegate_to: localhost
+
+    - name: Get nodes info
+      tags:
+        - always
+      ansible.builtin.command: oc get nodes
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      changed_when: false
+      register: nodes_list
+      delegate_to: localhost
+
+    - name: Show nodes state
+      ansible.builtin.debug:
+        msg: "{{ nodes_list.stdout }}"
+
+    - name: Cordon node
+      tags:
+        - always
+      ansible.builtin.command: oc adm cordon "{{ node_name }}"
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      changed_when: false
+      register: cord_node
+      delegate_to: localhost
+      failed_when: "'cordoned' not in cord_node.stdout"
+
+    - name: Show cordon output
+      ansible.builtin.debug:
+        msg: "{{ cord_node.stdout }}"
+
+    - name: Drain node
+      tags:
+        - always
+      ansible.builtin.command: oc adm drain "{{ node_name }}" --ignore-daemonsets --delete-local-data
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      changed_when: false
+      register: dr_node
+      delegate_to: localhost
+      ignore_errors: true
+
+    - name: Get node state after drain
+      tags:
+        - always
+      ansible.builtin.command: oc get nodes "{{ node_name }}"
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      changed_when: false
+      register: stt_node
+      delegate_to: localhost
+      failed_when: "'SchedulingDisabled' not in stt_node.stdout"
+
+    - name: Show node state
+      ansible.builtin.debug:
+        msg: "{{ stt_node.stdout_lines|join('\n') }}"
+
+- name: Uncordon node
+  when: ocpv3_adm_action == "ocp_uncord_node"
+  block:
+
+    - name: Connect to Openshift V3 cluster
+      ansible.builtin.command:
+        cmd: oc login -u ${ocpv3_user} -p ${ocpv3_pass} "{{ ocpv3_url }}" --insecure-skip-tls-verify --kubeconfig=/tmp/ocp_kubeconfig
+      environment:
+        ocpv3_user: "{{ OPENSHIFT_USUARIO }}"
+        ocpv3_pass: "{{ OPENSHIFT_CLAVE }}"
+      changed_when: false
+      register: oc_login
+      until: oc_login.rc == 0
+      retries: 10
+      delay: 15
+      tags:
+        - always
+      delegate_to: localhost
+
+    - name: Get nodes info
+      tags:
+        - always
+      ansible.builtin.command: oc get nodes
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      changed_when: false
+      register: nodes_list
+      delegate_to: localhost
+
+    - name: Show nodes state
+      ansible.builtin.debug:
+        msg: "{{ nodes_list.stdout }}"
+
+    - name: Uncordon node
+      tags:
+        - always
+      ansible.builtin.command: oc adm uncordon "{{ node_name }}"
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      changed_when: false
+      register: uncord_node
+      delegate_to: localhost
+      failed_when: "'uncordoned' not in uncord_node.stdout"
+
+    - name: Show uncordon output
+      ansible.builtin.debug:
+        msg: "{{ uncord_node.stdout }}"
+
+    - name: Get node state after uncordon
+      tags:
+        - always
+      ansible.builtin.command: oc get nodes "{{ node_name }}"
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      changed_when: false
+      register: stt_node
+      delegate_to: localhost
+      failed_when: "'SchedulingDisabled' in stt_node.stdout"
+
+    - name: Show node state
+      ansible.builtin.debug:
+        msg: "{{ stt_node.stdout_lines|join('\n') }}"
+
+- name: Check node state
+  when: ocpv3_adm_action == "ocp_stat_node"
+  block:
+
+    - name: Connect to Openshift V3 cluster
+      ansible.builtin.command:
+        cmd: oc login -u ${ocpv3_user} -p ${ocpv3_pass} "{{ ocpv3_url }}" --insecure-skip-tls-verify --kubeconfig=/tmp/ocp_kubeconfig
+      environment:
+        ocpv3_user: "{{ OPENSHIFT_USUARIO }}"
+        ocpv3_pass: "{{ OPENSHIFT_CLAVE }}"
+      changed_when: false
+      register: oc_login
+      tags:
+        - always
+      delegate_to: localhost
+
+    - name: Get node state
+      tags:
+        - always
+      ansible.builtin.command: oc get nodes "{{ node_name }}"
+      environment:
+        KUBECONFIG: /tmp/ocp_kubeconfig
+      changed_when: false
+      register: stt_node
+      delegate_to: localhost
+
+    - name: Show node state
+      ansible.builtin.debug:
+        msg: "{{ stt_node.stdout_lines|join('\n') }}"

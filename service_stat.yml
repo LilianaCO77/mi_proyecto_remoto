@@ -1,0 +1,27 @@
+---
+- name: Check if systemd service is running
+  when: appserver_s_action == "prev_status"
+  block:
+    - name: Get service status by systemd
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+      register: appservice_status
+    - name: Print service status
+      ansible.builtin.debug:
+        msg: "Service {{ appserver_service_p }} is {{ appservice_status.status.ActiveState }}"
+- name: Check if service is running after server restarting
+  when: appserver_s_action == "post_status"
+  block:
+    - name: Get service status until it is running
+      ansible.builtin.systemd:
+        name: "{{ appserver_service_p }}"
+      register: appservice_status
+      until:
+        - appservice_status.status is defined
+        - appservice_status.status.ActiveState is defined
+        - appservice_status.status.ActiveState == 'active'
+      retries: 20
+      delay: 10
+    - name: Print service status
+      ansible.builtin.debug:
+        msg: "Service {{ appserver_service_p }} is {{ appservice_status.status.ActiveState }}"

@@ -1,0 +1,110 @@
+# Get previous information about subscription status and needs-restarting
+- name: Check server hostname
+  ansible.builtin.command: hostname
+  register: need_rst
+  changed_when: false
+
+- name: Check if server needs restarting
+  ansible.builtin.command: needs-restarting -r
+  register: need_rst
+  changed_when: false
+  ignore_errors: true
+
+- name: Print restarting validation
+  ansible.builtin.debug:
+    msg: "{{ need_rst.stdout_lines }}"
+
+- name: Get disk usage of var in GB
+  ansible.builtin.command: df -h /var
+  register: df_var_h
+  changed_when: false
+
+- name: Get disk usage of /var in KB
+  ansible.builtin.command: df -Pk /var
+  register: df_var
+  changed_when: false
+
+- name: Extract available space in KB (col 4)
+  ansible.builtin.set_fact:
+    var_free_kb: "{{ df_var.stdout_lines[-1].split()[3] | int }}"
+
+- name: Warn if /var has low disk space
+  ansible.builtin.debug:
+    msg:
+      - ⚠️ Advertencia: /var tiene poco espacio disponible.
+      - "Libre: {{ ((var_free_kb | int) / 1024 / 1024) | round(2) }} GB."
+      - Salida df -h
+      - "{{ df_var_h.stdout }}"
+  when: (var_free_kb | int) < (2 * 1024 * 1024)
+
+- name: Print var available space
+  ansible.builtin.debug:
+    msg:
+      - "Espacio libre en /var: {{ ((var_free_kb | int) / 1024 / 1024) | round(2) }} GB."
+      - df -h /var
+      - "{{ df_var_h.stdout }}"
+  when: (var_free_kb | int) >= (2 * 1024 * 1024)
+
+- name: Check if server is suscribed
+  ansible.builtin.command: subscription-manager identity
+  changed_when: false
+  register: subs_out
+  environment:
+    http_proxy: ""
+    https_proxy: ""
+  ignore_errors: true
+
+- name: Print subscription
+  ansible.builtin.debug:
+    msg: "{{ subs_out.stdout_lines }}"
+
+- name: Check if dnf exists
+  ansible.builtin.stat:
+    path: /usr/bin/dnf
+  register: dnf_exists
+  ignore_errors: true
+
+- name: Block to check repos with dnf
+  when: dnf_exists.stat.exists
+  block:
+    - name: Get DNF version
+      ansible.builtin.shell: |
+        set -o pipefail
+        dnf --version | head -n1
+      register: dnf_v
+      changed_when: false
+
+    - name: Determine which DNF backend to use
+      ansible.builtin.set_fact:
+        dnf_backend: "{{ 'dnf5' if 'DNF 5' in dnf_v.stdout else 'dnf4' }}"
+
+    - name: Check for enabled repositories
+      ansible.builtin.dnf:
+        list: repos
+        use_backend: "{{ dnf_backend }}"
+      environment:
+        http_proxy: ""
+        https_proxy: ""
+      register: en_repos
+      ignore_errors: true
+
+    - name: Print enabled repos
+      ansible.builtin.debug:
+        msg:
+          - "Repositorios habilitados en el servidor {{ inventory_hostname }}"
+          - "{{ en_repos.results | map(attribute='repoid') | list }}"
+
+- name: Block to get repos with yum
+  when: not dnf_exists.stat.exists
+  block:
+    - name: Get repo list
+      ansible.builtin.command: yum repolist enabled
+      register: repo_l
+      changed_when: false
+      ignore_errors: true
+
+    - name: Print enabled repos
+      ansible.builtin.debug:
+        msg:
+          - "Repositorios habilitados en el servidor {{ inventory_hostname }}"
+          - "{{ repo_l.stdout_lines }}"

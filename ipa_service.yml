@@ -1,0 +1,41 @@
+---
+- name: Check IPA status
+  when: appserver_ipa_act == "status"
+  block:
+    - name: Get ipa status
+      ansible.builtin.command: ipactl status
+      register: ipa_status
+      changed_when: false
+    - name: Print status
+      ansible.builtin.debug:
+        msg: "{{ ipa_status.stdout_lines }}"
+    - name: Parse services status
+      ansible.builtin.set_fact:
+        srv_stat: "{{ ipa_status.stdout_lines[:-1] }}"
+    - name: Find services not running
+      ansible.builtin.set_fact:
+        srv_nr: >-
+          {{
+            srv_stat
+            | reject("search", ": RUNNING")
+            | list
+          }}
+    - name: Report all services running
+      ansible.builtin.debug:
+        msg: "All IPA services are running."
+      when: srv_nr | length == 0
+- name: Start IPA services
+  when: appserver_ipa_act == "start" and srv_nr | length > 0
+  block:
+    - name: Start IPA services if any are not running
+      ansible.builtin.command:
+        cmd: ipactl start
+      register: start_ipa
+      changed_when: true
+    - name: Get ipa status after start
+      ansible.builtin.command: ipactl status
+      register: ipa_status
+      changed_when: false
+    - name: Print status
+      ansible.builtin.debug:
+        msg: "{{ ipa_status.stdout_lines }}"

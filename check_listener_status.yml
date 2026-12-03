@@ -1,0 +1,23 @@
+- name: Get listener status
+  become: true
+  become_user: grid
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+
+    - name: Get listener status
+      ansible.builtin.command: bash -lc "srvctl status listener"
+      changed_when: false
+      register: lst_status
+      until: "'is running on node' in lst_status.stdout"
+      retries: 10
+      delay: 10
+      failed_when: false
+
+    - name: Print listener status output
+      ansible.builtin.debug:
+        msg: "{{ lst_status.stdout_lines }}"
+
+    - name: Check db line in listener status
+      ansible.builtin.include_tasks: check_listener.yml
+      when: lst_status.rc == 0

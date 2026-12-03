@@ -1,0 +1,25 @@
+---
+- name: Get Selinux status
+  when: appserver_s_action == "se_stat"
+  block:
+    - name: Get selinux status
+      ansible.builtin.shell: |
+        set -o pipefail
+        getenforce
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: se_out
+    - name: Print SElinux status
+      ansible.builtin.debug:
+        msg: "Selinux is {{ se_out.stdout }}"
+- name: Set SELinux to 0
+  when: appserver_s_action == "se_conf"
+  block:
+    - name: Set Selinux
+      ansible.builtin.command: setenforce 0
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: se_conf_out
+      failed_when: false

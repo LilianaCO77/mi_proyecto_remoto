@@ -1,0 +1,47 @@
+- name: Get GDS services status
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  block:
+
+    - name: Get gdsctl config
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "{{ dbserver_set_env }}gdsctl config"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: cfgds_out
+
+    - name: Extract GSMs and Master GSM dynamically
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "{{ dbserver_set_env }}gdsctl config" | awk '
+          BEGIN {section=""}
+          /^[[:space:]]*$/ {next}
+          /^[ \t-]+$/ {next}
+          /^[A-Za-z0-9_ .]+$/ {
+            gsub(/^[ \t]+|[ \t]+$/, "", $0)
+            if ($0 ~ /^(Regions|GSMs|GDS pools|Databases|Services|Global properties)$/) {
+              section=$0
+              next
+            }
+          }
+          section=="GSMs" {print $1}
+          section=="Global properties" && /^Master GSM:/ {print $3}
+        '
+      register: gsm_master_out
+      changed_when: false
+
+    - name: Set facts with trim
+      ansible.builtin.set_fact:
+        gsm_list_raw: "{{ gsm_master_out.stdout_lines | map('trim') | list }}"
+        master_gsm: "{{ gsm_master_out.stdout_lines[-1] | trim }}"
+        gsm_list: "{{ gsm_master_out.stdout_lines[:-1] | map('trim') | unique | list }}"
+
+    - name: Print GSMs and Master
+      ansible.builtin.debug:
+        msg:
+          gsm_list: "{{ gsm_list }}"
+          master_gsm: "{{ master_gsm }}"

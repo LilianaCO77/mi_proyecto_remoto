@@ -1,0 +1,130 @@
+---
+- name: Check Database instance
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  when: dbserver_action == "db_stat"
+  block:
+    - name: Get oracle instance status
+      ansible.builtin.shell: |
+        set -o pipefail
+        sqlplus -S / as sysdba <<EOF
+        SET HEADING OFF
+        SET FEEDBACK OFF
+        SET PAGESIZE 0
+        SET LINESIZE 100
+        SELECT status FROM v\$instance
+        /
+        EXIT
+        EOF
+      register: ora_stat
+      changed_when: false
+    - name: Display Oracle instance status
+      ansible.builtin.debug:
+        msg: "Oracle instance status: {{ ora_stat.stdout | trim }}"
+    - name: Fail if Oracle instance has wrong state
+      ansible.builtin.fail:
+        msg: "Oracle instance is NOT in OPEN state: {{ ora_stat.stdout | trim }}"
+      when:
+        - ora_stat.stdout | trim != 'OPEN'
+        - dbserver_point == "post"
+- name: Stop database
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  when: dbserver_action == "db_stop"
+  block:
+    - name: Shutdown Oracle instance
+      ansible.builtin.shell: |
+        set -o pipefail
+        sqlplus -S / as sysdba <<EOF
+        SHUTDOWN IMMEDIATE;
+        EXIT;
+        EOF
+      register: ora_stop
+      changed_when: false
+    - name: Print database stop output
+      ansible.builtin.debug:
+        msg: "{{ ora_stop.stdout_lines }}"
+    - name: Get pmon processes after stop db
+      ansible.builtin.shell: |
+        set -o pipefail
+        pgrep -fl pmon
+      args:
+        executable: /bin/bash
+      register: pmon_post_stop
+      until: "'pmon' not in pmon_post_stop.stdout"
+      retries: 10
+      delay: 30
+      changed_when: false
+      failed_when: false
+- name: Start database
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  when: dbserver_action == "db_start"
+  block:
+    - name: Startup Oracle instance
+      ansible.builtin.shell: |
+        set -o pipefail
+        sqlplus -S / as sysdba <<EOF
+        STARTUP;
+        EXIT;
+        EOF
+      register: ora_start
+      changed_when: false
+    - name: Print database start output
+      ansible.builtin.debug:
+        msg: "{{ ora_start.stdout_lines }}"
+    - name: Get pmon processes after start db
+      ansible.builtin.shell: |
+        set -o pipefail
+        pgrep -fl pmon
+      args:
+        executable: /bin/bash
+      register: pmon_post_stop
+      until: "'pmon' in pmon_post_stop.stdout"
+      retries: 10
+      delay: 30
+      changed_when: false
+- name: Get listener status
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  when: dbserver_action == "lst_stat"
+  block:
+    - name: Check listener after start
+      ansible.builtin.include_tasks: check_listener.yml
+- name: Start listener if it is stopped
+  become: true
+  become_user: oracle
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  when: dbserver_action == "lst_start"
+  block:
+    - name: Check listener after start
+      ansible.builtin.include_tasks: check_listener.yml
+      vars:
+        dbserver_point: ""
+    - name: Block to start listener
+      when: lst_out_tot.rc != 0
+      block:
+        - name: Start listener
+          ansible.builtin.shell: |
+            set -o pipefail
+            bash -lc "lsnrctl start"
+          args:
+            executable: /bin/bash
+          changed_when: false
+          register: lst_start
+        - name: Print listener start output
+          ansible.builtin.debug:
+            msg: "{{ lst_start.stdout_lines }}"
+        - name: Check listener after start
+          ansible.builtin.include_tasks: check_listener.yml
+          vars:
+            dbserver_point: "post"

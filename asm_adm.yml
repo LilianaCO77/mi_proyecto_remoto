@@ -1,0 +1,137 @@
+---
+- name: Get ASM disk groups state
+  become: true
+  become_user: grid
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  when: dbserver_action == "dg_stat"
+  block:
+    - name: Get ASM status
+      ansible.builtin.command: bash -lc "crsctl check has"
+      changed_when: false
+      register: has_out
+      failed_when: false
+      retries: 30
+      delay: 10
+      until: "' Oracle High Availability Services is online' in has_out.stdout"
+    - name: Print HA status
+      ansible.builtin.debug:
+        msg: "{{ has_out.stdout_lines }}"
+    - name: Get ASM dg status until all groups are available
+      ansible.builtin.command: bash -lc "asmcmd lsdg"
+      changed_when: false
+      register: dg_out
+      failed_when: false
+      retries: 36
+      delay: 10
+      until:
+        - "'DATA/' in dg_out.stdout"
+        - "'RECO/' in dg_out.stdout"
+    - name: Print disk groups
+      ansible.builtin.debug:
+        msg: "{{ dg_out.stdout }}"
+- name: Get ASM status
+  become: true
+  become_user: grid
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  when: dbserver_action == "cl_stat"
+  block:
+    - name: Get ASM status
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "crsctl stat res -t"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: asm_out
+      failed_when: false
+    - name: Block to get ASM status after patching
+      when:
+        - dbserver_point == "post"
+        - asm_out.rc == 0
+        - db_name == "GDSCAT"
+      block:
+        - name: Validate cluster resources are ONLINE and DB is OPEN after start
+          ansible.builtin.shell: |
+            set -o pipefail
+            crsctl stat res -t | awk -v dbname="{{ db_name | lower }}" '
+              BEGIN { failed=0; db_found=0 }
+              /^\s*ora\./ {
+                resource=$1
+                getline
+                if ($1 ~ /^[0-9]+$/) {
+                  target=$2
+                  current=$3
+                  state_details = substr($0, index($0, $4))
+                } else {
+                  target=$1
+                  current=$2
+                  state_details = substr($0, index($0, $3))
+                }
+
+                if (resource != "ora.ons" && resource != "ora.diskmon") {
+                  if (target != "ONLINE" || current != "ONLINE") {
+                    print resource " NOT ONLINE"
+                    failed=1
+                  }
+                }
+
+                if (resource == "ora." dbname ".db") {
+                  db_found=1
+                  if (state_details !~ /Open/) {
+                    print resource " State details not Open: " state_details
+                    failed=1
+                  }
+                }
+              }
+              END {
+                if (!db_found) {
+                  print "Database resource ora." dbname ".db NOT FOUND"
+                  failed=1
+                }
+                exit failed
+              }
+            '
+          args:
+            executable: /bin/bash
+          register: cluster_up_check_after_start
+          retries: 3
+          delay: 5
+          until: cluster_up_check_after_start.rc == 0
+          failed_when: cluster_up_check_after_start.rc != 0
+          changed_when: false
+    - name: Print ASM status
+      ansible.builtin.debug:
+        msg: "{{ asm_out.stdout_lines }}"
+- name: Stop ASM
+  become: true
+  become_user: grid
+  become_method: ansible.builtin.sudo
+  become_flags: '-i'
+  when: dbserver_action == "cl_stop"
+  block:
+    - name: Stop asm
+      ansible.builtin.shell: |
+        set -o pipefail
+        bash -lc "crsctl stop has"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: clstop
+      failed_when: false
+    - name: Print infrastructure stop output
+      ansible.builtin.debug:
+        msg: "{{ clstop.stdout_lines }}"
+    - name: Get pmon processes after stop asm
+      ansible.builtin.shell: |
+        set -o pipefail
+        pgrep -fl pmon
+      args:
+        executable: /bin/bash
+      register: pmon_post_stop
+      until: "'pmon' not in pmon_post_stop.stdout"
+      retries: 10
+      delay: 30
+      changed_when: false
+      failed_when: false

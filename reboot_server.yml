@@ -1,0 +1,10 @@
+---
+- name: Restart server after service stops
+  ansible.builtin.reboot:
+    msg: "Reinicio de servidor en progreso...."
+    reboot_timeout: 600
+    test_command: uptime
+
+- name: Pause after reboot
+  ansible.builtin.pause:
+    seconds: 30
